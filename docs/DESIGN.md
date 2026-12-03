@@ -1378,39 +1378,165 @@ _No permissions:_ asking never blocks the agent ("No permissions over the work" 
 choosing to ask. The `approval` kind stops being accepted for new questions, the guide sends agents to `request`, and
 the open `approval` questions are re-asked as requests by their agents.
 
-## D19. Proposed, not built: connecting another computer
+## D19. Tabled: reaching Octotrack from other machines and a phone
 
 **What the developer asked for:** "I want to run a cli from another machine into the machine that runs the server", and
-"something more like authorizing a tv app than api keys". Drawn in the Triage canvas, page 3 (`C-*`). Everything below
-is proposed and waits on the developer's agreement.
+"something more like authorizing a tv app than api keys". Then, on a first draft that leaned on the network: "if my
+machine can reach the web and uses that to authorize a cli without any other security, then the authorization is
+performative", and that it must stay generic, for "someone runs the service in a remote server and access it from their
+laptop and their phone", or runs it at home with agents on a remote server. They tabled it for the merge queue (D20).
+Nothing below is built.
 
-**The problem.** The CLI only talks to a server on its own machine, and D10 lets anything on the tailnet that reaches the
-server through `tailscale serve` in without a check. Copying a key by hand to each computer is what the developer does
-not want.
+**The rule.** Octotrack carries its own sign-in, which holds even on the open internet: an approval needs something only
+the developer has, a passkey, so the approver always holds what the asker cannot. Tunnels (Tailscale, Coder, Cloudflare)
+are how the server is reached, never what keeps it safe. _Why:_ approving from a page the asking machine can itself
+reach proves nothing.
 
-**Proposed: a code, typed where you already are.** On the other computer `octo connect <address>` asks the server to let
-it in and prints an 8-character code (letters and digits, no look-alikes), a link and a QR square, then waits for up to
-10 minutes. The developer lets it in from anything already connected: For you on the server's machine (the request sits
-in To accept), a connected phone that scans the square, or `octo computers allow <code>` in a terminal there. Letting it
-in needs the code typed (or scanned); the server keeps only a hash of it, so neither the page nor `octo computers` can
-show it. _Why:_ typing the code proves the computer asking is the one in front of the developer, so a request someone
-else started on the tailnet cannot be let in by a careless click. The request closes after five wrong codes. Once in,
-the computer keeps a token in its own `~/.octotrack`, every `octo` command there (agents' too) goes to that server and
-never starts a local one, and `octo disconnect` undoes it. Only the developer can let a computer in, never an agent.
-More › Computers lists what is asking and what is connected, with Rename and Disconnect; disconnecting takes effect on
-the computer's next command, which says so.
+**Three kinds of thing.** The server; the developer's devices (browsers on a phone and a laptop), proven by a passkey;
+and agent machines, anywhere agents run `octo`, the server's own machine included, each holding a key the developer
+approved. Being on the server's machine stops meaning "the developer", since agents run there too.
 
-**The server's own machine is connected from the start**, as the root of trust: its loopback dashboard and terminal can
-let others in.
+**Flows.** `octo setup` on the server asks the address it is reached at and prints a one-time link (10 minutes) and a
+recovery code; the phone makes a passkey; only that first setup can add an owner. Other browsers sign in with the
+passkey. `octo connect <address>` on an agent machine prints a code; on the phone the developer types it and confirms
+with the passkey, and the machine gets its own key ("agents run here" by default, or "this is me too" with a warning).
+Each agent machine runs `octo host`, an outgoing connection that runs wakes locally, so agents can be woken anywhere,
+behind NAT too. A Devices page revokes a key at once; `octo setup --recover` takes the recovery code.
 
-**Browsers connect the same way.** A browser that reaches the server by its tailnet name and is not connected shows its
-own code instead of the dashboard. _Why:_ locking the CLI while the dashboard stays open over the tailnet would protect
-nothing. This supersedes D10's "no auth" for anything not on the server's own machine; the Host check and the JSON
-content type stay. _Trade-off:_ the phone has to connect once after the change.
+**A phone app, later.** It pairs by scanning a QR from `octo setup`, keeps its key in the phone's secure chip behind Face
+ID, approves machines by scanning their QR and signs browsers in the same way. Native notifications need the app
+publisher's credentials, so a self-hosted server would go through a relay the project runs, blind because what it
+carries is encrypted to the phone's key. Staged: first the dashboard as a home-screen web app with Web Push (no relay)
+and passkeys; then the native app on the same server and flows, the server treating a passkey and an app key alike.
 
-- **One level of access.** A connected computer can do what the developer can; there is no read-only level.
-- **Not covered: waking agents on another computer.** Wakes run commands on the server's machine (D12), so agents on a
-  connected computer can call `octo` but cannot be woken yet; that needs its own design.
+- **Not Octotrack's job:** putting itself on the network. Passkeys need HTTPS and one stable address; the docs would give
+  recipes (Tailscale Serve, Cloudflare Tunnel, Caddy).
+- **Superseded drafts:** pairing every browser with a code, and trusting Tailscale's identity headers.
+
+## D20. Proposed, not built: a merge queue per repo
+
+**What the developer asked for**, in their words: "a bit smaller and important is to create a pr merge queue", "prs need
+to be bigger part of the tracker", and
+
+- "one merge queue per repo"
+- "agents need to organize themselves"
+- "ideall the tool shjould be updated as soon as something is merged"
+- "conflicts need to be shows and agents need to be told"
+- "merge tasks should be specific to the prs queue and leave the generic task queue"
+
+Everything else below is my design, with its reasons. I read "the tool should be updated" as Octotrack knowing at once;
+the after-merge command in flow 4 covers the other reading, reinstalling a tool after it merges. Nothing is built.
+
+**The problem today.** An agent merges its own pull requests (D14) and Octotrack learns of it at the next sync, up to two
+minutes later (D11). Merges by several agents race: one lands, and the next is out of date or conflicting, which shows
+only as a `pr-conflicting` drift item to whoever reads drift. Merging also leaks into the general work list: this
+tracker holds lines whose whole job is "lands on main" or "close pull request #2".
+
+**In one sentence.** Saying a pull request is ready puts it in its repo's queue, and Octotrack merges each queue one pull
+request at a time, so it knows the moment something merges, checks every other open pull request against the new main
+straight away, and tells each one's agent what broke.
+
+### Flows
+
+1. **An agent queues its pull request.** `octo pr ready PR-12 [why]`, the command it already uses, now puts it at the
+   back of its repo's queue. The reply gives its place, what is ahead, and what it overlaps: "3rd in OCT's queue, after
+   PR-9 (L-4, fox) and PR-11 (L-7, owl). PR-11 changes src/store.ts too." `--not` takes it out, and saying ready again
+   later goes to the back. A draft said ready is marked ready for review on GitHub.
+2. **Agents order themselves.** The queue is first in, first out. An agent may move only its own pull requests, and only
+   back: `--after PR-11` waits for that one (it builds on it, or they overlap), and `octo queue back PR-12` lets the
+   next one go first. Moving ahead of others is the developer's call. Every agent can read the whole queue (`octo queue
+   OCT`): each entry's line, agent and state, and the files it shares with other entries, so an overlap is seen before
+   it becomes a conflict.
+3. **The queue merges.** The server takes the first entry that can go. If it is behind main, the server brings it up to
+   date (GitHub's update branch, which merges main into it) and waits for its checks. When checks pass and GitHub says it
+   can merge, the server merges it with the repo's method (squash unless the developer set another) and deletes the
+   branch. One pull request per repo is in flight at a time. An entry that cannot go (checks failing, a conflict, held
+   for the developer, waiting for its `--after`) keeps its place and is passed over; once it can go, it goes next.
+4. **The moment something merges,** in the same step rather than at the next sync:
+   - the pull request is recorded as merged, with its commit;
+   - the issues it implements and its plan step move on, as sync does today;
+   - the server fetches the new main and checks every other open pull request in the repo for conflicts (flow 5);
+   - the dashboard updates (D9b), and the agent that queued it is told it merged;
+   - if the developer set an after-merge command for the repo, it runs.
+
+   Merges outside the queue (the GitHub button, an agent's own `gh pr merge`) are still seen by sync. While a repo's
+   queue has entries, the server syncs that repo every 20 seconds instead of every 120.
+5. **Conflicts are found, shown and told.** The server keeps a mirror clone of each repo that has a queue, made with
+   `gh`, so it uses the same login. After each merge it runs `git merge-tree` for every open pull request against the
+   new main. This needs no worktree, does not wait for GitHub's slowly computed mergeable flag, and names the files.
+   - **Recorded:** a new conflict is recorded on the pull request with its files and the merge that caused it: "conflicts
+     with main since PR-9 merged: src/store.ts".
+   - **Shown:** in the queue, on the pull request and on its line.
+   - **Told:** it goes to the pull request's agent through the line inbox. The agent is woken if it can be, and otherwise
+     gets it as a notice on its next command.
+   - **Fixed:** when the agent pushes a fix and the conflict is gone, the entry takes up its place again.
+
+   Running the same check between queued entries gives "PR-11 and PR-12 will conflict in src/store.ts". Both agents are
+   told and decide which goes after which (flow 2). A conflict is agents' work, like a failing check, and never goes to
+   For you. Where `git merge-tree` is too old (before 2.38), the server falls back to GitHub's flag, without file names.
+6. **Who is told.** The agent that queued the pull request. If none did, the agent holding the issue it implements, then
+   the owner of its line. With none of these, it counts as open work on the line.
+7. **Merges that need the developer live in the queue, not in tasks.**
+   - **Asking:** `octo pr ready PR-12 --ask "why I want your eyes"` queues it held for the developer.
+   - **Reviews:** an entry is also held when GitHub requires a review that nobody has given.
+   - **For you:** shows "PR-12 waits for you", which opens the entry with its why, checks and size.
+   - **The developer's answers:** Let it merge (it goes when its turn comes), or Not yet with a note back to the agent.
+   - **Tasks:** `octo task file` that names a pull request answers with the `--ask` command instead.
+   - **Lines:** a line whose only job is to land a branch becomes a pull request in the queue.
+8. **The developer's controls.**
+   - **Order:** move any entry anywhere.
+   - **Pause:** pause and resume a repo's queue, for a freeze.
+   - **Repo settings:** set the merge method and the after-merge command. The after-merge command is an argument list
+     run with no shell, in a folder the developer names. Its output is kept, and a failure shows on the queue without
+     pausing it.
+   - **Red main:** Octotrack pauses a queue itself when main's checks fail after a merge, and tells the agent whose pull
+     request merged last. Merging more onto a red main hides which change broke it.
+
+### Screens, secondary to the flows
+
+- **Pull requests,** a page in the header beside Lines and For you. Each repo has a section:
+  - the queue in order, each entry with a state glyph, its title, line, agent and place;
+  - then open pull requests not said ready;
+  - then those merged today.
+
+  A paused queue says why.
+- **An entry** opens in the panel. It shows:
+  - checks;
+  - conflicting files and the merge that caused them;
+  - overlaps with other entries;
+  - who was told, and when;
+  - its history: said ready, brought up to date, checks, merged.
+- **A line's peek** lists its pull requests with their place ("2nd in OCT").
+- **CLI commands:**
+  - `octo queue [repo]`;
+  - `octo queue move|back|pause|resume`;
+  - `octo pr ready … --after --ask`.
+
+### My decisions, with their trade-offs
+
+- **Octotrack merges, not the agent.** One merger per repo means no races. It is also the only way to know "as soon as
+  something is merged" on a machine GitHub cannot call back (D11). _Trade-off:_ this reverses D14's "an agent merges the
+  pull requests for the issues it holds". The agent still judges ready; only the mechanics move. Merges run under the
+  developer's `gh` login, as sync does.
+- **One at a time, not speculative.** The queue tests one pull request per repo, on top of main. GitHub's merge queue
+  and bors test several at once by testing combinations. That needs CI wired to merge-group events, and GitHub's queue
+  needs an organisation repo on some plans, so neither is generic. _Trade-off:_ one CI run per merge, about six an hour
+  with ten-minute CI. That is enough for one developer's agents, and skipping the update when a branch is already on
+  main keeps the common case fast. Handing over to GitHub's queue where a repo has one can come later.
+- **Bring branches up to date by merging main in, never by rebasing.** A rebase rewrites the branch under an agent still
+  working in it, so its next push fails. A merge makes its next pull a fast-forward, and a squash merge hides it on main.
+  Where a repo forbids merge commits, the queue asks the agent to rebase instead.
+- **First in, first out; agents only step back.** This is predictable, and no agent races to the front. Priorities stay
+  with the developer, who orders lines. _Considered:_ ordering by line order. I rejected it because it would reshuffle
+  the queue under the agents whenever the developer reorders lines.
+- **A blocked entry keeps its place.** The conflict came from the queue merging something else, so fixing it should not
+  send the work to the back.
+- **Conflicts by `git merge-tree` in a mirror.** It gives exact files at once, and can compare two queued entries before
+  either merges. _Trade-off:_ disk for a mirror per queued repo, and a fetch per merge.
+- **No timers.** This follows the developer's "my intuition is nothing" on silent agents (D13): an entry blocked for
+  days stays blocked and visible.
+- **Conflicts and failing checks stay agents' work** (D14). The `pr-conflicting` drift rule gives way to the queue's
+  conflict record, which goes to the pull request's agent rather than to whoever reads drift.
 
 ## Data model
 
