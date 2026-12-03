@@ -46,6 +46,11 @@ export const networkCommands: Command[] = [
       checks: { ...STRING, description: "none, pending, passing, failing" },
       review: { ...STRING, description: "none, requested, approved, changes_requested" },
       mergeable: { ...STRING, description: "unknown, clean, conflicting" },
+      "merge-state": {
+        ...STRING,
+        description:
+          "GitHub's word on merging it: unknown, clean, unstable, has_hooks, behind, blocked, dirty, draft",
+      },
       body: { ...STRING, short: "b", description: "Description" },
       url: { ...STRING, description: "Link" },
       head: { ...STRING, description: "Head branch" },
@@ -70,6 +75,7 @@ export const networkCommands: Command[] = [
           checks: args.str("checks"),
           review: args.str("review"),
           mergeable: args.str("mergeable"),
+          mergeState: args.str("merge-state"),
           body: args.str("body"),
           url: args.str("url"),
           headRef: args.str("head"),
@@ -86,7 +92,7 @@ export const networkCommands: Command[] = [
     path: ["pr", "ready"],
     usage: "<PR> [why]",
     summary:
-      "Say a pull request is ready to merge, by your judgment of what ready means for its repo and developer; it shows first on its line",
+      "Say a pull request is ready to merge, by your judgment of what ready means for its repo and developer; it joins the back of its repo's merge queue",
     options: {
       not: { type: "boolean", description: "Take it back: it is not ready to merge after all" },
     },
@@ -103,9 +109,11 @@ export const networkCommands: Command[] = [
         c.prReadyToMerge,
         compact({ ref: args.requirePositional(0, "PR"), ready, why: why === "" ? undefined : why }),
       );
-      const pr = outcome.data;
+      const { pr } = outcome.data;
       out.result(outcome, () =>
-        ready ? r.renderPr(pr) : `${r.bold(`${pr.repo}#${pr.number}`)} is not ready to merge: ${pr.title}`,
+        ready
+          ? r.renderPlace(outcome.data)
+          : `${r.bold(`${pr.repo}#${pr.number}`)} is not ready to merge: ${pr.title}`,
       );
     },
   },
@@ -116,7 +124,9 @@ export const networkCommands: Command[] = [
       repo: { ...MANY, description: "owner/name, repeatable. Default: every repo with a GitHub name" },
     },
     // The server runs gh and reports what it found as pull request sync: no command's own report is taken as GitHub's.
-    ops: [c.prSync.name],
+    // A merge it sees sends the server on to check the rest of the queue against the new main, and to run the repo's
+    // after-merge command.
+    ops: [c.prSync.name, c.queueFacts.name, c.queueAfterMerge.name],
     async run({ client, out }, args) {
       const repos = args.list("repo");
       if (repos.length === 0) {

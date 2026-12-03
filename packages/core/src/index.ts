@@ -7,6 +7,7 @@ export { parseDecisionRows } from "./decision-rows.ts";
 export { type ErrorCode, OctoError } from "./errors.ts";
 export { Hub, type StreamMessage } from "./hub.ts";
 export type { BoundOp } from "./ops/bind.ts";
+export { githubVerdict, ordinal } from "./merging.ts";
 export * from "./query/index.ts";
 export { extractIssueRefs, kindOfRef, normalizeRef, parseRepoPrRef } from "./refs.ts";
 export * from "./plan.ts";

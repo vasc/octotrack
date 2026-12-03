@@ -56,6 +56,47 @@ export const taskCommands: Command[] = [
     },
   },
   {
+    path: ["task", "update"],
+    usage: "<REF>",
+    summary: "Change an open task: its title, details, place, what to send back, or its named outcomes",
+    options: {
+      title: { ...STRING, description: "Its new title" },
+      body: { ...STRING, short: "b", description: "Its details" },
+      "body-file": { ...STRING, description: "Read its details from a file, - for stdin" },
+      place: { ...STRING, description: "Where it is done; a new place is added to the list" },
+      "no-place": { type: "boolean", description: "It can be done anywhere" },
+      outcome: { ...STRING, description: "What to send back" },
+      "no-outcome": { type: "boolean", description: "Nothing to send back: Done needs no words" },
+      field: { ...MANY, description: "A named outcome, all of them; repeatable" },
+      "no-fields": { type: "boolean", description: "No named outcomes" },
+    },
+    examples: [
+      'octo task update PANEL-9 --place "the bench" --me',
+      'octo task update PANEL-9 --outcome "The width, in mm" --field Width',
+    ],
+    ops: [c.taskUpdate.name],
+    async run({ client, out }, args) {
+      const changes = compact({
+        title: args.str("title"),
+        body: await textOption(args, "body"),
+        place: args.cleared("place", "no-place") ? null : args.str("place"),
+        outcome: args.cleared("outcome", "no-outcome") ? null : args.str("outcome"),
+        fields: args.cleared("field", "no-fields") ? [] : args.optionalList("field"),
+      });
+      if (Object.keys(changes).length === 0) {
+        throw new UsageError(
+          "Say what changes: --title, --body, --place, --outcome or --field, or a --no- form",
+        );
+      }
+      const changed = await client.call(c.taskUpdate, { ref: args.requirePositional(0, "REF"), ...changes });
+      out.result(
+        changed,
+        () =>
+          `${r.bold(changed.data.ref)}${changed.data.place === null ? "" : ` at ${changed.data.place}`}: ${changed.data.title}`,
+      );
+    },
+  },
+  {
     path: ["task", "reply"],
     usage: "<REF> <words>",
     summary: "Reply to a task: the words go to the agent waiting on it, and the task stays open",
@@ -137,6 +178,41 @@ export const taskCommands: Command[] = [
     ops: [c.placeAdd.name],
     async run({ client, out }, args) {
       const outcome = await client.call(c.placeAdd, { name: args.positionals.join(" ") });
+      out.result(outcome, () => outcome.data.map((place) => place.name).join("\n"));
+    },
+  },
+  {
+    path: ["place", "rename"],
+    usage: "<name> --to <new name>",
+    summary: "Rename a place; its open tasks move with it",
+    options: { to: { ...STRING, description: "Its new name (required)" } },
+    examples: ['octo place rename the bench --to "the workbench" --me'],
+    ops: [c.placeRename.name],
+    async run({ client, out }, args) {
+      const to = args.str("to");
+      if (to === undefined) throw new UsageError('Missing --to "<new name>"');
+      const outcome = await client.call(c.placeRename, { name: args.positionals.join(" "), to });
+      out.result(outcome, () => outcome.data.map((place) => place.name).join("\n"));
+    },
+  },
+  {
+    path: ["place", "move"],
+    usage: "<name> (--after <place> | --first)",
+    summary: "Put a place after another in the list, or first",
+    options: {
+      after: { ...STRING, description: "The place it comes after" },
+      first: { type: "boolean", description: "Put it first" },
+    },
+    examples: ['octo place move the garden --after "the bench" --me', "octo place move the Mac --first --me"],
+    ops: [c.placeMove.name],
+    async run({ client, out }, args) {
+      const after = args.str("after");
+      const first = args.flag("first");
+      if ((after === undefined) === !first) throw new UsageError("Pass --after <place> or --first");
+      const outcome = await client.call(c.placeMove, {
+        name: args.positionals.join(" "),
+        after: first ? null : (after ?? null),
+      });
       out.result(outcome, () => outcome.data.map((place) => place.name).join("\n"));
     },
   },

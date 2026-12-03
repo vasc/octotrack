@@ -348,3 +348,39 @@ describe("a call that names an agent is never the developer", () => {
     expect(asDeveloper.status).toBe(200);
   });
 });
+
+describe("the Merge button over HTTP (D20)", () => {
+  const MergeReply = z.object({
+    ok: z.literal(true),
+    data: z.object({ ref: z.string(), merged: z.boolean(), message: z.string() }),
+  });
+  const asked: string[] = [];
+  const merging = () =>
+    createApp({
+      tracker,
+      hub: new Hub(tracker),
+      keepaliveMs: 20,
+      mergePr: async (ref) => {
+        asked.push(ref);
+        return { ref, merged: true, message: "Merged with squash." };
+      },
+    });
+
+  test("the developer merges, from the dashboard or with --me", async () => {
+    app = merging();
+    const dashboard = await post("/api/github/merge", { ref: "PR-1" }, { "x-octo-channel": "dashboard" });
+    expect(MergeReply.parse(await dashboard.json()).data.merged).toBe(true);
+    const me = await post("/api/github/merge", { ref: "PR-2" }, { "x-octo-developer": "1" });
+    expect(me.status).toBe(200);
+    expect(asked.slice(-2)).toEqual(["PR-1", "PR-2"]);
+  });
+
+  test("an agent does not: it says the pull request is ready, and the developer merges", async () => {
+    app = merging();
+    const before = asked.length;
+    const response = await post("/api/github/merge", { ref: "PR-1" }, AS_AGENT);
+    expect(response.status).toBe(403);
+    expect(JSON.stringify(await response.json())).toContain("octo pr ready");
+    expect(asked.length).toBe(before);
+  });
+});

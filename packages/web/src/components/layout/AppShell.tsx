@@ -60,6 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <TopBar
         path={path}
         waiting={bar.waiting}
+        merges={bar.merges}
         logNote={bar.logNote}
         agentsNote={bar.agentsNote}
         onNewLine={() => setParams({ new: "1" })}

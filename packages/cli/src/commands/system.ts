@@ -118,7 +118,7 @@ export const systemCommands: Command[] = [
     examples: ["octo agent register --wake screen:octo-panel", "octo agent register --no-wake --repo GARDEN"],
     ops: [c.agentRegister.name],
     async run({ client, out }, args) {
-      const wake = args.flag("no-wake") ? null : args.str("wake");
+      const wake = args.cleared("wake", "no-wake") ? null : args.str("wake");
       const outcome = await client.call(c.agentRegister, compact({ wake, repo: args.str("repo") }));
       out.result(outcome, () => r.renderAgents([outcome.data]));
     },

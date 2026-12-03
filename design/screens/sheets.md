@@ -39,6 +39,22 @@ closed; the page behind does not react to keys. On a phone it rises from the bot
 - Error: a refusal is said under the plan ("Plan not changed: …") after the sheet closes, until the next try.
 - Empty: Save is off until there is at least one step; blank lines are left out.
 
+### components/lines/LineEditSheet.tsx
+
+- Designed in: not drawn; it is New line's fields on a line that exists, in the same sheet.
+- What it shows: "Edit the line", the line's ref under it, and Cancel; "Title" and "Done when", filled with the line's own; "Repos it works in" as New line's chips, the line's own checked, and "None, it needs no code" apart on any line agents are not working on; then "Save", which sends `line.update` for the title and repos and `line.done_when` for the done when, only what was changed since the sheet opened, so a change an agent made meanwhile is never undone.
+- Loading: the repo list loads from the tracker only while the sheet is open; while it loads, the line's own repos show as chips, with "Loading the repos" under them. Saving says "Saving…" on Save, which is off meanwhile.
+- Error: "Not saved: …" under Save, with the words typed kept, until the next try; when the title or repos saved and the done when did not, it says so: "The title saved; done when not saved: …". A repo list that could not load says "Could not load the repos." with Try again, and the line's own repos can still be kept or taken off.
+- Empty: Save is off until something changed, and while a title, a done when or a repo (on a line agents are working on) is missing, with "Still needs: …" beside it.
+
+### components/entity/IssueEditSheet.tsx
+
+- Designed in: not drawn; New line's fields, for an issue or a task.
+- What it shows: "Edit PANEL-4" and Cancel; "Title" and "Details", filled with the issue's own; for an open task also "Where it is done" ("Blank for anywhere; a new place is added to the list."), "What to send back" ("Blank for nothing: Done then needs no words.") and "Named outcomes, one per line"; then "Save", which sends `task.update` for an open task and `issue.update` for anything else, only what was changed since the sheet opened; a place typed in other letters is no change.
+- Loading: never loads on its own: the issue is the panel's. Saving says "Saving…" on Save, which is off meanwhile.
+- Error: "Not saved: …" under Save, with the words typed kept, until the next try.
+- Empty: Save is off until something changed, and while the title is blank, with "Still needs: a title." beside it.
+
 ### components/lines/BranchEditSheet.tsx
 
 - Designed in: Plan-Tree.dc.html, A

@@ -18,6 +18,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { BUILD_ID } from "./build.ts";
+import type { MergeResult } from "./mergequeue.ts";
 import type { PrSync } from "./prsync.ts";
 
 export interface AppOptions {
@@ -31,6 +32,8 @@ export interface AppOptions {
   pushKey?: string;
   /** Pulls PR state from GitHub now, for these repos or every repo a project names. Only where `gh` can run. */
   syncPrs?: PrSync;
+  /** Merges a pull request through gh with its repo's method: the Merge button, the developer's to press (D20). */
+  mergePr?: (ref: string) => Promise<MergeResult>;
   /** Hostnames accepted in the Host header. See docs/DESIGN.md, D10. */
   allowedHosts?: readonly string[];
   /** How long a stream stays quiet before sending a keepalive. */
@@ -43,6 +46,7 @@ const SSE_RETRY_MS = 1000;
 
 const OpBody = z.object({ input: z.unknown().optional() });
 const SyncBody = z.object({ repos: z.array(z.string()).optional() });
+const MergeBody = z.object({ ref: z.string().min(1) });
 
 function statusFor(code: string): ContentfulStatusCode {
   switch (code) {
@@ -108,7 +112,7 @@ function describeOp(op: ReturnType<Tracker["listOps"]>[number]) {
 }
 
 export function createApp(options: AppOptions): Hono {
-  const { tracker, hub, assets, syncPrs } = options;
+  const { tracker, hub, assets, syncPrs, mergePr } = options;
   const allowedHosts = options.allowedHosts ?? DEFAULT_HOSTS;
   const keepaliveMs = options.keepaliveMs ?? 15_000;
   const build = options.build ?? BUILD_ID;
@@ -211,6 +215,22 @@ export function createApp(options: AppOptions): Hono {
     // Anyone may ask: the server fetches from GitHub itself, and only it reports what GitHub says.
     const body = SyncBody.parse(await c.req.json());
     return c.json({ ok: true, data: await syncPrs(body.repos), driftOpened: [], cursor: tracker.cursor() });
+  });
+
+  app.post("/api/github/merge", async (c) => {
+    if (mergePr === undefined)
+      throw new OctoError("invalid_input", "Merging is not available on this server");
+    const caller = callerFrom((name) => c.req.header(name));
+    // The developer merges, in GitHub or with this button; agents say a pull request is ready instead (D20).
+    if (!(caller.developer === true || caller.channel === "dashboard")) {
+      throw new OctoError(
+        "forbidden",
+        "The developer merges pull requests",
+        "Say it is ready instead: octo pr ready <PR> [why]. It joins its repo's merge queue.",
+      );
+    }
+    const body = MergeBody.parse(await c.req.json());
+    return c.json({ ok: true, data: await mergePr(body.ref), driftOpened: [], cursor: tracker.cursor() });
   });
 
   app.get("/api/stream", (c) => {

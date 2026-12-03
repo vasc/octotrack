@@ -487,12 +487,15 @@ export function stepInFor(ctx: Ctx, line: Line): boolean {
 
 /** The repo of the current step's first unclaimed issue, else the line's first-listed repo. */
 function repoFor(ctx: Ctx, line: string, repos: readonly string[]): string | null {
+  if (repos.length === 0) return null;
+  // Only the line's own repos: the owner is offered nothing in any other, so a session started there finds nothing.
   const issue = one(
     ctx,
     z.object({ project: z.string() }),
     `SELECT project FROM issues WHERE line = ? AND assignee IS NULL AND status IN ('todo', 'backlog')
+       AND project IN (${repos.map(() => "?").join(", ")})
      ORDER BY step IS NULL, step, createdAt LIMIT 1`,
-    [line],
+    [line, ...repos],
   );
   return issue?.project ?? repos[0] ?? null;
 }
@@ -852,14 +855,15 @@ export const runnerOps = [
       // Only those open when the line ended, unchanged since and as GitHub still reports them (D14); only in the
       // GitHub repo of the issue it implements, since a pull request's row may name any repo; and never while it also
       // implements work still wanted: an open issue, or one on a line that has not ended; nor one an agent said is
-      // ready to merge, which waits for the developer to merge it rather than being thrown away.
+      // ready to merge, or one in its merge queue, which waits for the developer to merge it rather than being thrown
+      // away.
       `SELECT p.ref AS pr, p.repo AS repo, p.number AS number, MIN(i.line) AS line
        FROM prs p JOIN links k ON k.fromRef = p.ref AND k.rel = 'implements'
        JOIN issues i ON i.ref = k.toRef JOIN lines l ON l.ref = i.line
        JOIN projects r ON r.ref = i.project
        JOIN line_closing_prs s ON s.line = l.ref AND s.pr = p.ref AND s.headSha = p.headSha
        WHERE p.state IN ('open', 'draft') AND l.state IN ('done', 'dropped') AND l.windDownUntil IS NULL
-         AND p.githubAt IS NOT NULL AND p.readyAt IS NULL
+         AND p.githubAt IS NOT NULL AND p.stateKind IS NOT 'ready' AND p.queuedAt IS NULL
          AND i.status IN ('done', 'cancelled')
          AND r.repo IS NOT NULL AND lower(r.repo) = lower(p.repo)
          AND NOT EXISTS (

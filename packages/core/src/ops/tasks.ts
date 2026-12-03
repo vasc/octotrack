@@ -7,7 +7,7 @@ import { OctoError } from "../errors.ts";
 import type { AtView, Decision, HeldItem, Issue, Place } from "../schemas.ts";
 import type { EventTypeName } from "../query/values.ts";
 import { onlyLineOf } from "../store/agents.ts";
-import { applyPatch, emit } from "../store/common.ts";
+import { applyPatch, type Changes, emit } from "../store/common.ts";
 import type { Ctx } from "../store/context.ts";
 import { one, rows } from "../store/context.ts";
 import { allLines, findEntity, requireIssue, requireLine } from "../store/entities.ts";
@@ -16,7 +16,7 @@ import { DecisionRow, IssueRow } from "../store/rows.ts";
 import { bind } from "./bind.ts";
 import { requireDeveloperInPerson } from "./developer.ts";
 import { withdrawQuestion } from "./decisions.ts";
-import { createIssue } from "./issues.ts";
+import { createIssue, emitIssueChange } from "./issues.ts";
 import { addLink } from "./links.ts";
 
 const PlaceRow = z.object({ name: z.string(), position: z.number().int() });
@@ -27,8 +27,23 @@ function places(ctx: Ctx): Place[] {
 }
 
 /** A place added or removed is in the log, so one made on the developer's quoted words shows whose words they were. */
-function emitPlace(ctx: Ctx, type: EventTypeName, name: string, summary: string): void {
-  emit(ctx, { type, kind: "place", ref: name, project: null, summary });
+function emitPlace(ctx: Ctx, type: EventTypeName, name: string, summary: string, changes?: Changes): void {
+  emit(ctx, {
+    type,
+    kind: "place",
+    ref: name,
+    project: null,
+    summary,
+    ...(changes === undefined ? {} : { changes }),
+  });
+}
+
+/** A place that is on the list already, by its name in any letters. */
+function findPlace(ctx: Ctx, name: string): Place {
+  const place = places(ctx).find((one) => one.name.toLowerCase() === name.trim().toLowerCase());
+  if (place === undefined)
+    throw new OctoError("not_found", `No place called ${name}`, "See them with `octo place list`.");
+  return place;
 }
 
 /** A task's place, if it names one: blank words name none, so no nameless place is ever added. */
@@ -460,6 +475,32 @@ export const taskOps = [
     return closeTask(ctx, requireTask(ctx, input.ref), "cant", input.why);
   }),
 
+  bind(contracts.taskUpdate, (ctx, input) => {
+    const task = requireTask(ctx, input.ref);
+    if (
+      [input.title, input.body, input.place, input.outcome, input.fields].every(
+        (value) => value === undefined,
+      )
+    ) {
+      throw new OctoError(
+        "invalid_input",
+        "Nothing to change",
+        "Pass --title, --body, --place, --outcome or --field, or their --no- forms.",
+      );
+    }
+    const changes = applyPatch(ctx, "issues", task.ref, task, {
+      title: input.title,
+      body: input.body,
+      place: input.place === undefined ? undefined : input.place === null ? null : placeOf(ctx, input.place),
+      // No outcome is the empty one, as when a task is filed with none: Done then needs no words.
+      outcome: input.outcome === undefined ? undefined : (input.outcome ?? ""),
+      fields: input.fields === undefined ? undefined : distinctFields(input.fields),
+    });
+    const updated = requireIssue(ctx, task.ref);
+    emitIssueChange(ctx, updated, changes);
+    return updated;
+  }),
+
   bind(contracts.placeList, (ctx) => places(ctx)),
 
   bind(contracts.placeAdd, (ctx, input) => {
@@ -471,6 +512,57 @@ export const taskOps = [
   bind(contracts.placeRemove, (ctx, input) => {
     const { changes } = ctx.sql.run("DELETE FROM places WHERE lower(name) = lower(?)", [input.name]);
     if (changes > 0) emitPlace(ctx, "place.removed", input.name, `${input.name} removed from the places`);
+    return places(ctx);
+  }),
+
+  bind(contracts.placeRename, (ctx, input) => {
+    const place = findPlace(ctx, input.name);
+    const to = input.to.trim();
+    const taken = places(ctx).find(
+      (one) => one.name !== place.name && one.name.toLowerCase() === to.toLowerCase(),
+    );
+    if (taken !== undefined) {
+      throw new OctoError("conflict", `There is a place called ${taken.name} already`, "Pick another name.");
+    }
+    if (place.name === to) return places(ctx);
+    ctx.sql.run("UPDATE places SET name = ? WHERE name = ?", [to, place.name]);
+    // Where the developer said they are moves with it, or I'm at would show a place no task is at any more.
+    ctx.sql.run("UPDATE developer_at SET place = ? WHERE place = ?", [to, place.name]);
+    // Its open tasks move with it, each a change like any other; a closed one keeps the place it was done at, as history.
+    const open = rows(
+      ctx,
+      IssueRow,
+      "SELECT * FROM issues WHERE place = ? AND status NOT IN ('done', 'cancelled')",
+      [place.name],
+    );
+    for (const task of open) {
+      const changes = applyPatch(ctx, "issues", task.ref, task, { place: to });
+      emitIssueChange(ctx, requireIssue(ctx, task.ref), changes);
+    }
+    emitPlace(ctx, "place.renamed", to, `${place.name} is called ${to} now`, {
+      name: { from: place.name, to },
+    });
+    return places(ctx);
+  }),
+
+  bind(contracts.placeMove, (ctx, input) => {
+    const place = findPlace(ctx, input.name);
+    const after = input.after === null ? null : findPlace(ctx, input.after);
+    if (after?.name === place.name) return places(ctx);
+    const others = places(ctx).filter((one) => one.name !== place.name);
+    const at = after === null ? 0 : others.findIndex((one) => one.name === after.name) + 1;
+    const order = [...others.slice(0, at), place, ...others.slice(at)];
+    order.forEach((one, index) => {
+      ctx.sql.run("UPDATE places SET position = ? WHERE name = ?", [index + 1, one.name]);
+    });
+    emitPlace(
+      ctx,
+      "place.moved",
+      place.name,
+      after === null
+        ? `${place.name} is first among the places`
+        : `${place.name} comes after ${after.name} now`,
+    );
     return places(ctx);
   }),
 

@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { stillNeeds } from "../../lib/format.ts";
 import { Actions } from "../ui/Actions.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Field } from "../ui/Field.tsx";
@@ -23,14 +24,11 @@ export interface NewLineDraft {
 
 /** What still stops a line from being added, as the line under the actions says it. */
 function missing(title: string, doneWhen: string, repoChosen: boolean): string | null {
-  const parts = [
+  return stillNeeds([
     title.trim() === "" ? "a title" : null,
     doneWhen.trim() === "" ? "done when" : null,
     repoChosen ? null : "a repo or None",
-  ].filter((part) => part !== null);
-  if (parts.length === 0) return null;
-  const last = parts.at(-1) ?? "";
-  return `Still needs: ${parts.length === 1 ? last : `${parts.slice(0, -1).join(", ")}, and ${last}`}.`;
+  ]);
 }
 
 /** A place in an order, in words: 1st, 2nd, 3rd, 4th, 11th, 21st. */

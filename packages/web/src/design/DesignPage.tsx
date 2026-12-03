@@ -8,6 +8,7 @@ import { ForYouGallery } from "./ForYouGallery.tsx";
 import { FoundationsGallery } from "./FoundationsGallery.tsx";
 import { LinesGallery } from "./LinesGallery.tsx";
 import { PrimitivesGallery } from "./PrimitivesGallery.tsx";
+import { QueueGallery } from "./QueueGallery.tsx";
 import { StatusGallery } from "./StatusGallery.tsx";
 import { useDesignTokens } from "./useDesignTokens.ts";
 
@@ -52,6 +53,7 @@ export function DesignPage() {
             <DecisionGallery />
             <ForYouGallery />
             <LinesGallery />
+            <QueueGallery />
             <ActivityGallery />
           </div>
         ))}

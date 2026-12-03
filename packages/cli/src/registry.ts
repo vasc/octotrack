@@ -6,6 +6,7 @@ import { runnerCommands } from "./commands/runner.ts";
 import { taskCommands } from "./commands/tasks.ts";
 import { networkCommands } from "./commands/network.ts";
 import { observeCommands } from "./commands/observe.ts";
+import { queueCommands } from "./commands/queue.ts";
 import { installCommands } from "./commands/install.ts";
 import { systemCommands } from "./commands/system.ts";
 import { workCommands } from "./commands/work.ts";
@@ -87,6 +88,7 @@ const OWN_COMMANDS: readonly Command[] = [
   ...workCommands,
   ...asRepoCommands(workCommands),
   ...networkCommands,
+  ...queueCommands,
 ];
 
 export const COMMANDS: readonly Command[] = [...OWN_COMMANDS, ...inD14Words(OWN_COMMANDS)];

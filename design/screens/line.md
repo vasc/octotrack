@@ -45,7 +45,8 @@ with nothing in it says why in one sentence instead of showing a bare heading.
 - Designed in: triage/T-Line.dc.html; Line-States.dc.html, states A, B, C, D, J
 - What it shows: the moves the line's state allows, the main one first, rarer ones under "More [caret]".
 - Changes from today:
-  - Working (A): Done, Move to up next, Table, More (Done is first; today it is last).
+  - Every state: Edit, after the moves and before More, opening LineEditSheet. A line that needs a Step in keeps Edit last in the Step in's row, and an open LineEditSheet stays open when the line turns to need one.
+  - Working (A): Done, Move to up next, Table, Edit, More (Done is first; today it is last).
   - Proposed (B): Start, Up next, Table, "Fold into…", Not a line.
   - Up next: Start, Table, More, with nothing explaining them beside them.
   - Working with no owner (D): Try now, I'll own it, Table it.
@@ -113,9 +114,9 @@ with nothing in it says why in one sentence instead of showing a bare heading.
 
 ### components/lines/LinePrs.tsx
 
-- Designed in: none yet; drawn from Primitives.dc.html, Row, as a list of rows like the plan's work.
-- What it shows: a line's pull requests still open, one row each, in the order the server gives: those an agent said are ready to merge first, named "Ready to merge" in the colour for what needs you, with who said so ("by panel-widgets") and why as the note ("Printed and fits; checks pass."); then open ones ("Pull request") and drafts ("Draft"). Facts: owner/repo#number, a link out to GitHub where it is merged; its checks; its review ("approved", "review requested", "changes requested" in the warm tone); "pushed to since" in the warm tone when a commit came after it was said ready. Merged and closed ones are left to the plan's work. On a line's page it is the Pull requests section, after the plan; in its peek, the same section after what else is for you there.
-- Changes from today: new; before, a line's pull requests showed only as facts under the plan's issues, and merging one was filed as a task.
+- Designed in: triage/Q-Queue.dc.html for the state and place words; drawn from Primitives.dc.html, Row, as a list of rows like the plan's work.
+- What it shows: a line's pull requests still open, one row each, in the order the server gives: those its agent says are ready to merge first. Each is named by the state its agent set, in the agent's own words ("Ready to merge", "Fixing conflict"), only a ready one in the colour for what needs you; then its place in its repo's merge queue ("1st in OCT"), owner/repo#number (a link out to GitHub, where it is merged), who set the state ("by panel-widgets"), its checks, its review ("approved", "review requested", "changes requested" in the warm tone), and "pushed to since" in the warm tone when a commit came after its state was set; the agent's detail is the note ("Printed and fits; checks pass."). With no state set, "Pull request" or "Draft". Merged and closed ones are left to the plan's work. On a line's page it is the Pull requests section, after the plan; in its peek, the same section after what else is for you there.
+- Changes from today: the agent's own state replaces "Ready to merge" or nothing (D20), with its place in the queue: "Fixing conflict · 1st in OCT".
 - Loading: never loads on its own: home has it with the line; in the panel it comes with the plan, which says Loading and Could not load for both.
 - Error: cannot fail on its own.
 - Empty: draws nothing: no section, no rows.

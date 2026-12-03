@@ -109,6 +109,7 @@ export function LinesGallery() {
                 },
               ],
               prs: [],
+              places: {},
             }}
           />
         </List>
@@ -272,6 +273,7 @@ export function LinesGallery() {
               scopedSteps: 0,
               answers: [],
               prs: [],
+              places: {},
             }}
             onStart={NOOP}
           />

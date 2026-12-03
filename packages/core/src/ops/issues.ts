@@ -11,7 +11,6 @@ import { loadGraph } from "../store/graph.ts";
 import { IssueRow } from "../store/rows.ts";
 import { bind } from "./bind.ts";
 import { buildIssueCard } from "./cards.ts";
-import { DEVELOPER } from "../agents/state.ts";
 import { stepFor } from "./plan.ts";
 import { addLink } from "./links.ts";
 
@@ -90,20 +89,11 @@ export function createIssue(ctx: Ctx, input: CreateIssueInput): Issue {
   return issue;
 }
 
-/** Claiming, progressing or finishing an issue is work; filing and describing it is scoping. */
-function isWork(status: IssueStatus | undefined, assignee: string | null | undefined): boolean {
-  return (
-    (status !== undefined && status !== "todo" && status !== "backlog" && status !== "blocked") ||
-    // Filing a task for the developer is scoping; giving an agent an issue is work.
-    (assignee !== undefined && assignee !== null && assignee !== DEVELOPER)
-  );
-}
-
 function isClosed(status: IssueStatus): boolean {
   return status === "done" || status === "cancelled";
 }
 
-function emitIssueChange(
+export function emitIssueChange(
   ctx: Ctx,
   updated: Issue,
   changes: ReturnType<typeof applyPatch>,
@@ -154,12 +144,6 @@ export const issueOps = [
       const line =
         input.line === undefined || input.line === null ? input.line : requireLine(ctx, input.line).ref;
       const nextLine = line === undefined ? current.line : line;
-      const kind = isWork(input.status, input.assignee) ? "work" : "scope";
-      // Rewriting an issue, or moving it on or off a line, is writing to the line it leaves and the one it joins.
-      // Giving an issue to someone, or taking it away, is claiming it, as much as moving it on is.
-      const reassigns = input.assignee !== undefined && input.assignee !== current.assignee;
-      if (kind === "work" || reassigns) {
-      }
       // A step is on one line's plan: moving the issue to another line leaves its step behind, unless one is given.
       const moving = line !== undefined && line !== current.line;
       const step =

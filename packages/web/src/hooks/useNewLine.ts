@@ -1,10 +1,10 @@
 import { contracts } from "@octotrack/core/contracts";
-import { useMemo } from "react";
 import { z } from "zod";
 import type { NewLine, NewLineDraft } from "../components/lines/NewLineSheet.tsx";
 import { useChoices } from "./useChoices.ts";
 import { useDraft } from "./useDraft.ts";
 import { useOpQuery } from "./useOp.ts";
+import { useRepos } from "./useRepos.ts";
 
 /** The draft New line keeps on the tracker, so closing the sheet or changing device loses nothing. */
 const DRAFT_KEY = "new-line";
@@ -26,25 +26,20 @@ function parse(text: string): NewLineDraft {
  * that waits with Undo, which deletes the draft once it takes effect.
  */
 export function useNewLine() {
-  const projects = useOpQuery(contracts.projectList, {});
+  const all = useRepos();
   const home = useOpQuery(contracts.homeShow, {});
   const choices = useChoices();
   const draft = useDraft(DRAFT_KEY);
-  const repos = useMemo(() => (projects.data ?? []).map((card) => card.project.ref), [projects.data]);
-  const repoNames = useMemo(
-    () => Object.fromEntries((projects.data ?? []).map((card) => [card.project.ref, card.project.name])),
-    [projects.data],
-  );
   return {
-    repos,
+    repos: all.repos,
     /** Each repo's name by its key, which a repo leads with: "Meals", then "MEALS" small. */
-    repoNames,
+    repoNames: all.repoNames,
     /** How many lines are up next already. */
     upNext: home.data?.upNext.length ?? 0,
     /** The repos are still loading, or could not load. */
-    reposLoading: projects.isPending,
-    reposError: projects.error,
-    retryRepos: () => void projects.refetch(),
+    reposLoading: all.loading,
+    reposError: all.error,
+    retryRepos: all.retry,
     draft: parse(draft.value),
     notSaved: draft.error !== null,
     setDraft: (next: NewLineDraft) =>

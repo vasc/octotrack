@@ -1,4 +1,12 @@
-import type { PrChecks, PrInput, PrMergeable, PrReview, PrState } from "@octotrack/core";
+import type {
+  GithubMergeState,
+  MergeMethod,
+  PrChecks,
+  PrInput,
+  PrMergeable,
+  PrReview,
+  PrState,
+} from "@octotrack/core";
 import { z } from "zod";
 import { childEnv } from "./env.ts";
 import { runProcess } from "./spawn.ts";
@@ -22,6 +30,8 @@ const GH_FIELDS = [
   "closedAt",
   "updatedAt",
   "statusCheckRollup",
+  "mergeStateStatus",
+  "mergeCommit",
 ].join(",");
 
 const RECENT_MS = 7 * 86_400_000;
@@ -66,6 +76,8 @@ export const GhPr = z.object({
   closedAt: z.string().nullable(),
   updatedAt: z.string(),
   statusCheckRollup: z.array(CheckItem).nullable(),
+  mergeStateStatus: z.string().nullable().optional(),
+  mergeCommit: z.object({ oid: z.string() }).nullable().optional(),
 });
 export type GhPr = z.infer<typeof GhPr>;
 
@@ -110,6 +122,21 @@ function mapMergeable(mergeable: string | null): PrMergeable {
   return "unknown";
 }
 
+const MERGE_STATES: Readonly<Record<string, GithubMergeState>> = {
+  CLEAN: "clean",
+  UNSTABLE: "unstable",
+  HAS_HOOKS: "has_hooks",
+  BEHIND: "behind",
+  BLOCKED: "blocked",
+  DIRTY: "dirty",
+  DRAFT: "draft",
+};
+
+/** GitHub's own word on whether it will merge it now; anything it has not worked out yet is not known, not guessed. */
+function mapMergeState(status: string | null | undefined): GithubMergeState {
+  return (status === null || status === undefined ? undefined : MERGE_STATES[status]) ?? "unknown";
+}
+
 export function mapGhPr(repo: string, pr: GhPr): PrInput {
   return {
     repo,
@@ -129,6 +156,8 @@ export function mapGhPr(repo: string, pr: GhPr): PrInput {
     deletions: pr.deletions,
     mergedAt: pr.mergedAt,
     closedAt: pr.closedAt,
+    mergeState: mapMergeState(pr.mergeStateStatus),
+    mergeSha: pr.mergeCommit?.oid ?? null,
   };
 }
 
@@ -220,4 +249,50 @@ export async function fetchRepoPrs(repo: string, trackedOpen: readonly number[] 
   }
   const relevant = selectRelevant(lists, Date.now(), trackedOpen);
   return { prs: [...relevant, ...individually].map((pr) => mapGhPr(repo, pr)), warnings };
+}
+
+/**
+ * Just these pull requests, one small request each: what the quick poll of entries marked ready asks, every 20 seconds
+ * while any is (D20), rather than a whole sync. One that cannot be read is left for the next poll.
+ */
+export async function fetchPrsByNumber(repo: string, numbers: readonly number[]): Promise<PrInput[]> {
+  const looked = await Promise.allSettled(numbers.map((number) => viewOne(repo, number)));
+  return looked.flatMap((result) => (result.status === "fulfilled" ? [mapGhPr(repo, result.value)] : []));
+}
+
+/** Merges through gh with the repo's method. Throws with gh's own words when GitHub refuses. */
+export async function mergeWithGh(repo: string, number: number, method: MergeMethod): Promise<void> {
+  await runGh(["pr", "merge", String(number), "--repo", repo, `--${method}`]);
+}
+
+const CheckRuns = z.object({
+  check_runs: z.array(
+    z.object({ head_sha: z.string(), status: z.string(), conclusion: z.string().nullable() }),
+  ),
+});
+const CombinedStatus = z.object({
+  sha: z.string(),
+  statuses: z.array(z.object({ state: z.string() })),
+});
+
+/** The checks on a branch's newest commit: check runs and commit statuses together, as GitHub shows them. */
+export async function fetchBranchChecks(
+  repo: string,
+  branch: string,
+  gh: (args: readonly string[]) => Promise<string> = runGh,
+): Promise<{ sha: string | null; checks: PrChecks }> {
+  const commit = `repos/${repo}/commits/${encodeURIComponent(branch)}`;
+  // GitHub's most per page; its default of 30 would judge a repo with many checks on the first few.
+  const [runs, status] = await Promise.all([
+    gh(["api", `${commit}/check-runs?per_page=100`]).then((text) => CheckRuns.parse(JSON.parse(text))),
+    gh(["api", `${commit}/status?per_page=100`]).then((text) => CombinedStatus.parse(JSON.parse(text))),
+  ]);
+  const items = [
+    ...runs.check_runs.map((run) => ({
+      status: run.status.toUpperCase(),
+      conclusion: run.conclusion?.toUpperCase() ?? null,
+    })),
+    ...status.statuses.map((each) => ({ state: each.state.toUpperCase() })),
+  ];
+  return { sha: status.sha, checks: mapChecks(items) };
 }

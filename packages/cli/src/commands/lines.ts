@@ -382,6 +382,51 @@ export const lineCommands: Command[] = [
     },
   },
   {
+    path: ["line", "update"],
+    usage:
+      "<REF> [--title <words>] [-r <KEY>...] [--no-repo] [--recommend <where> --why <words>] [--urgent <why>]",
+    summary: "Rename a line, change the repos it works in, or change a proposal's recommendation and urgency",
+    options: {
+      title: { ...STRING, description: "Its new title" },
+      repo: { ...MANY, short: "r", description: "The repos it works in, all of them; repeatable" },
+      "no-repo": {
+        type: "boolean",
+        description:
+          "No repos: only a line no agent is working on, which is the developer's own once it starts",
+      },
+      recommend: { ...STRING, description: "A proposal only: start, up_next, table or fold" },
+      why: { ...STRING, description: "A proposal only: why, in a sentence the developer can act on" },
+      urgent: { ...STRING, description: "A proposal only: broken, time_boxed or costs_money" },
+      "not-urgent": { type: "boolean", description: "A proposal only: it is not urgent after all" },
+    },
+    examples: [
+      'octo line update L-3 --title "Speaker enclosure" --me',
+      "octo line update L-3 -r PANEL -r OCT",
+      'octo line update L-7 --recommend start --why "The relay is stuck on." --urgent broken',
+    ],
+    ops: [c.lineUpdate.name],
+    async run({ client, out }, args) {
+      const repos = args.cleared("repo", "no-repo") ? [] : args.optionalList("repo");
+      const urgent = args.cleared("urgent", "not-urgent") ? null : args.str("urgent");
+      const changes = compact({
+        title: args.str("title"),
+        repos,
+        recommendation: args.str("recommend"),
+        why: args.str("why"),
+        urgent,
+      });
+      if (Object.keys(changes).length === 0) {
+        throw new UsageError("Say what changes: --title, --repo, --no-repo, --recommend, --why or --urgent");
+      }
+      const outcome = await client.call(c.lineUpdate, { ref: args.requirePositional(0, "REF"), ...changes });
+      out.result(
+        outcome,
+        () =>
+          `${r.bold(outcome.data.ref)}: ${outcome.data.title}${outcome.data.repos.length === 0 ? "" : r.dim(` (${outcome.data.repos.join(", ")})`)}`,
+      );
+    },
+  },
+  {
     path: ["line", "hand"],
     usage: "<REF>",
     summary: "Hand a line you own back to the agents",

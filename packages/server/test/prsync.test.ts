@@ -67,3 +67,24 @@ describe("what the fourth audit found in pull request sync", () => {
     expect(asked).toEqual(["acme/web", "acme/homepanel", "acme/web"]);
   });
 });
+
+describe("a merge a sync sees (D20)", () => {
+  test("is handed to the merge queue without the sync waiting for what follows it", async () => {
+    const tracker = new Tracker(openSqlite(":memory:"), () => "2026-11-14T09:00:00.000Z");
+    tracker.call(c.projectCreate, { key: "PANEL", name: "Panel", repo: "acme/homepanel" }, DEV);
+    let state: "open" | "merged" = "open";
+    const handed: { repo: string; refs: readonly string[] }[] = [];
+    const sync = createPrSync(
+      tracker,
+      async (repo) => ({ prs: [{ repo, number: 3, title: "Base", state }], warnings: [] }),
+      (repo, refs) => {
+        handed.push({ repo, refs });
+      },
+    );
+    await sync();
+    expect(handed).toEqual([]);
+    state = "merged";
+    await sync();
+    expect(handed).toEqual([{ repo: "acme/homepanel", refs: ["PR-1"] }]);
+  });
+});

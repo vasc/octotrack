@@ -1,3 +1,5 @@
+import { IssueEditSheet } from "../components/entity/IssueEditSheet.tsx";
+import { LineEditSheet } from "../components/lines/LineEditSheet.tsx";
 import { NewLineSheet } from "../components/lines/NewLineSheet.tsx";
 import { Actions } from "../components/ui/Actions.tsx";
 import { Button } from "../components/ui/Button.tsx";
@@ -7,6 +9,7 @@ import { Row } from "../components/ui/Row.tsx";
 import { KeyHelp } from "../components/home/KeyHelp.tsx";
 import { TableForm } from "../components/lines/TableForm.tsx";
 import { DesignSection, Example, SheetExample } from "./Example.tsx";
+import { issue, line } from "./fixtures.ts";
 
 /** The primitives every screen is built from, and New line as a sheet made only of them. */
 export function PrimitivesGallery() {
@@ -53,6 +56,37 @@ export function PrimitivesGallery() {
             draft={{ title: "Back up the database host nightly", doneWhen: "" }}
             onDraft={() => {}}
             onAdd={close}
+            onCancel={close}
+          />
+        )}
+      </SheetExample>
+      <SheetExample label="Edit a line">
+        {(close) => (
+          <LineEditSheet
+            line={line({ repos: ["PANEL"] })}
+            repos={["PANEL", "OCT", "MEALS"]}
+            repoNames={{ PANEL: "Home panel", OCT: "Octotrack", MEALS: "Meals" }}
+            busy={false}
+            failed={null}
+            onSave={close}
+            onCancel={close}
+          />
+        )}
+      </SheetExample>
+      <SheetExample label="Edit a task">
+        {(close) => (
+          <IssueEditSheet
+            issue={issue({
+              ref: "PANEL-4",
+              title: "Measure the board",
+              assignee: "dev",
+              place: "the bench",
+              outcome: "In mm",
+              fields: ["Width", "Height"],
+            })}
+            busy={false}
+            failed={null}
+            onSave={close}
             onCancel={close}
           />
         )}

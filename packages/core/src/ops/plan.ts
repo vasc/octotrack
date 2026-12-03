@@ -178,6 +178,31 @@ function checkHoldsUp(
   return target.id;
 }
 
+/** The step a branch is to fork from now: never one of its own steps, or of a branch that grows from it. */
+function forkPoint(plan: LoadedPlan, line: string, branch: PlanBranch, ref: StepRef): PlanStep {
+  const from = requireStep(plan, line, ref, "invalid_input");
+  const grown = new Set([branch.id]);
+  let more = true;
+  while (more) {
+    more = false;
+    for (const other of plan.branches) {
+      const forkBranch = plan.steps.find((step) => step.id === other.fromStep)?.branch ?? null;
+      if (!grown.has(other.id) && forkBranch !== null && grown.has(forkBranch)) {
+        grown.add(other.id);
+        more = true;
+      }
+    }
+  }
+  if (from.branch !== null && grown.has(from.branch)) {
+    throw new OctoError(
+      "invalid_input",
+      `${branch.address} cannot fork from ${from.address}, which grows out of it`,
+      "Pick a step on the critical path, or on another branch.",
+    );
+  }
+  return from;
+}
+
 function insertSteps(
   ctx: Ctx,
   line: string,
@@ -413,11 +438,28 @@ export const planOps = [
     if (input.title !== undefined) {
       ctx.sql.run("UPDATE plan_branches SET title = ? WHERE id = ?", [input.title, branch.id]);
     }
-    if (input.holdsUp !== undefined) {
-      const from = plan.steps.find((step) => step.id === branch.fromStep);
-      if (from === undefined) throw new OctoError("conflict", `${branch.address} forks from no step`);
-      ctx.sql.run("UPDATE plan_branches SET holdsUp = ? WHERE id = ?", [
-        checkHoldsUp(plan, line.ref, from, input.holdsUp),
+    const from =
+      input.from === undefined
+        ? plan.steps.find((step) => step.id === branch.fromStep)
+        : forkPoint(plan, line.ref, branch, input.from);
+    if (from === undefined) throw new OctoError("conflict", `${branch.address} forks from no step`);
+    if (input.holdsUp !== undefined || from.id !== branch.fromStep) {
+      // Moved, what it holds up must still come later in the sequence it now forks from.
+      const holdsUp = checkHoldsUp(
+        plan,
+        line.ref,
+        from,
+        input.holdsUp === undefined ? branch.holdsUp : input.holdsUp,
+      );
+      ctx.sql.run("UPDATE plan_branches SET holdsUp = ? WHERE id = ?", [holdsUp, branch.id]);
+    }
+    if (from.id !== branch.fromStep) {
+      const last =
+        one(ctx, MaxRow, "SELECT MAX(position) AS n FROM plan_branches WHERE fromStep = ?", [from.id])?.n ??
+        0;
+      ctx.sql.run("UPDATE plan_branches SET fromStep = ?, position = ? WHERE id = ?", [
+        from.id,
+        last + 1,
         branch.id,
       ]);
     }

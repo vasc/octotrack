@@ -271,3 +271,11 @@ export function splitRefs(text: string): { text: string; isRef: boolean }[] {
   if (last < text.length) pieces.push({ text: text.slice(last), isRef: false });
   return pieces;
 }
+
+/** What still stops a sheet from saving, as the line under its actions says it: "Still needs: a title, and a repo." */
+export function stillNeeds(parts: readonly (string | null)[]): string | null {
+  const needed = parts.filter((part) => part !== null);
+  if (needed.length === 0) return null;
+  const last = needed.at(-1) ?? "";
+  return `Still needs: ${needed.length === 1 ? last : `${needed.slice(0, -1).join(", ")}, and ${last}`}.`;
+}

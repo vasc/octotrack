@@ -38,7 +38,7 @@ load and cannot fail on their own; where they draw a state for their owner, it i
 ### components/ui/Button.tsx
 
 - Designed in: Primitives.dc.html, Button; Dark
-- What it shows: primary, plain, quiet and icon buttons in default, hover, focus, pressed, disabled and busy.
+- What it shows: primary, plain, quiet and icon buttons in default, hover, focus, pressed, disabled and busy; `ButtonLink`, a link drawn as a primary or plain button with the outward arrow after its words, for a way forward that leaves the dashboard (Open in GitHub, triage/Q-Queue.dc.html).
 - Changes from today:
   - Pressed darkens one step (today not drawn).
   - Disabled is one look for every kind (primary, plain, quiet, icon): a pale grey fill, a faint edge and grey text, not 50% opacity; it says why next to it when not obvious.
@@ -473,7 +473,7 @@ load and cannot fail on their own; where they draw a state for their owner, it i
 ### components/ui/Callout.tsx
 
 - Designed in: Line-States.dc.html, states B, D
-- What it shows: "Recommended: start it." in the attention colour with its reason in ink, on the attention tint; the warm form for Step in.
+- What it shows: "Recommended: start it." in the attention colour with its reason in ink, on the attention tint; the warm form for Step in; the quiet form, its lead in ink on the raised ground, for a fact that waits on nobody here ("Held by panel-widgets, 10:06: …", triage/Q-Queue.dc.html).
 - Changes from today: new.
 - Loading: never loads on its own.
 - Error: cannot fail on its own.

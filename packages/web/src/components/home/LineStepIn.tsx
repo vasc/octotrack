@@ -10,6 +10,7 @@ export function LineStepIn({
   kind,
   focused,
   h,
+  onEdit,
 }: {
   line: Line;
   /** The server's reason, by the rule that raises Step in; null when none is needed. */
@@ -17,6 +18,8 @@ export function LineStepIn({
   kind: StepInKind | null;
   focused: boolean;
   h: HomeActions;
+  /** On the line's own page: Edit beside the other moves. */
+  onEdit?: () => void;
 }) {
   if (reason === null || kind === null) return null;
   const action = STEP_IN_ACTIONS[kind];
@@ -34,6 +37,7 @@ export function LineStepIn({
       onOwn={h.own}
       onTable={h.table}
       busy={h.held.has(line.ref)}
+      {...(onEdit === undefined ? {} : { onEdit })}
     />
   );
 }

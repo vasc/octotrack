@@ -597,12 +597,84 @@ describe("what the audit found", () => {
 
   test("an agent says a PR is ready to merge, and why, and can take it back", async () => {
     await octo(["pr", "upsert", "acme/ready#4", "Print the lid"]);
-    const Ready = z.object({ readyBy: z.string().nullable(), readyWhy: z.string().nullable() });
+    const Ready = z.object({
+      pr: z.object({
+        stateKind: z.string().nullable(),
+        stateBy: z.string().nullable(),
+        stateDetail: z.string().nullable(),
+      }),
+    });
     const ready = await data(Ready, ["pr", "ready", "acme/ready#4", "Checks", "pass", "and", "it", "fits"]);
-    expect(ready).toEqual({ readyBy: "agent-a", readyWhy: "Checks pass and it fits" });
+    expect(ready.pr).toEqual({
+      stateKind: "ready",
+      stateBy: "agent-a",
+      stateDetail: "Checks pass and it fits",
+    });
     const back = await data(Ready, ["pr", "ready", "acme/ready#4", "--not"]);
-    expect(back).toEqual({ readyBy: null, readyWhy: null });
+    expect(back.pr).toEqual({ stateKind: null, stateBy: null, stateDetail: null });
     expect((await octo(["pr", "ready", "acme/ready#4", "--not", "because"])).code).toBe(2);
+  });
+
+  test("agents queue pull requests, set their states in their own words, and reorder the queue with a reason", async () => {
+    await octo(["project", "create", "QUE", "Queued", "--repo", "acme/queued", "--me"], "");
+    await octo(["pr", "upsert", "acme/queued#1", "Split the store"], "owl");
+    await octo(["pr", "upsert", "acme/queued#2", "Real ranks"], "wren");
+    const Place = z.object({
+      pr: z.object({ ref: z.string(), stateKind: z.string().nullable(), stateLabel: z.string().nullable() }),
+      queue: z.string().nullable(),
+      place: z.number().nullable(),
+      of: z.number(),
+    });
+    const first = await data(Place, ["pr", "ready", "acme/queued#1", "Checks pass"], "owl");
+    expect([first.pr.stateKind, first.queue, first.place, first.of]).toEqual(["ready", "QUE", 1, 1]);
+    const second = await data(Place, ["queue", "add", "acme/queued#2"], "wren");
+    expect([second.place, second.of]).toEqual([2, 2]);
+    const state = await data(
+      Place,
+      ["pr", "state", "acme/queued#2", "working", "Fixing conflict", "merging", "main", "in"],
+      "wren",
+    );
+    expect([state.pr.stateKind, state.pr.stateLabel]).toEqual(["working", "Fixing conflict"]);
+    expect((await octo(["pr", "state", "acme/queued#2", "thinking"], "wren")).code).toBe(2);
+    expect((await octo(["queue", "move", "acme/queued#2", "--first"], "wren")).code).toBe(2);
+    const moved = await data(
+      Place,
+      ["queue", "move", "acme/queued#2", "--first", "It", "is", "smaller"],
+      "kite",
+    );
+    expect(moved.place).toBe(1);
+    const shown = await octo(["queue", "QUE", "--text"], "kite");
+    expect(shown.stdout).toContain("1. PR-");
+    expect(shown.stdout).toContain("Fixing conflict");
+    expect(shown.stdout).toContain("Ready to merge");
+    const heard = await octo(["agent", "list"], "owl");
+    expect(heard.stdout).toContain("It is smaller");
+    await octo(["queue", "hold", "QUE", "main", "is", "red"], "kite");
+    expect((await octo(["queue", "QUE", "--text"], "kite")).stdout).toContain("Held by kite");
+    await octo([
+      "queue",
+      "set",
+      "QUE",
+      "--method",
+      "rebase",
+      "--in",
+      "/srv/queued",
+      "--",
+      "bun",
+      "run",
+      "deploy",
+    ]);
+    expect((await octo(["queue", "QUE", "--text"])).stdout).toContain(
+      "after a merge, bun run deploy in /srv/queued",
+    );
+    expect((await octo(["queue", "set", "QUE", "--in", "/srv/queued"])).code).toBe(2);
+  });
+
+  test("an agent saying ready a pull request GitHub refuses hears GitHub's reason in the reply", async () => {
+    await octo(["project", "create", "REF", "Refused", "--repo", "acme/refused", "--me"], "");
+    await octo(["pr", "upsert", "acme/refused#3", "Lid", "--merge-state", "dirty"], "owl");
+    const said = await octo(["pr", "ready", "acme/refused#3", "Checks pass", "--text"], "owl");
+    expect(said.stdout).toContain("GitHub won't merge it: It conflicts with main");
   });
 
   test("the developer replies to a task, and the agent waiting on it hears the words; the task stays open", async () => {
@@ -1493,5 +1565,133 @@ describe("tasks from the CLI", () => {
     );
     const told = await octo(["agent", "list", "--text"], "tasks.1");
     expect(told.stderr).toContain(`${named.ref} done: Length: 41 mm; Holes: 38; Warped`);
+  });
+});
+
+describe("anything written can be changed", () => {
+  test("rename a line and change its repos, change a task, and rename a place", async () => {
+    await octo(["project", "create", "EDT", "Edits", "--me"], "");
+    const line = await data(
+      z.object({ ref: z.string() }),
+      [
+        "line",
+        "add",
+        "Speaker enclosre",
+        "--done-when",
+        "It fits.",
+        "--repo",
+        "OCT",
+        "--where",
+        "working",
+        "--me",
+      ],
+      "",
+    );
+    const renamed = await octo(
+      ["line", "update", line.ref, "--title", "Speaker enclosure", "--text", "--me"],
+      "",
+    );
+    expect(renamed.stdout).toContain(`${line.ref}: Speaker enclosure`);
+    const moved = await data(
+      z.object({ title: z.string(), repos: z.array(z.string()) }),
+      ["line", "update", line.ref, "-r", "OCT", "-r", "EDT", "--me"],
+      "",
+    );
+    expect(moved).toEqual({ title: "Speaker enclosure", repos: ["OCT", "EDT"] });
+    expect((await octo(["line", "update", line.ref, "--me"], "")).code).toBe(2);
+
+    await octo(["place", "add", "the", "shed", "--me"], "");
+    const task = await data(
+      z.object({ ref: z.string() }),
+      [
+        "task",
+        "file",
+        "Measure the bord",
+        "--line",
+        line.ref,
+        "--place",
+        "the shed",
+        "--outcome",
+        "In mm",
+        "--me",
+      ],
+      "",
+    );
+    const changed = await data(
+      z.object({ title: z.string(), place: z.string().nullable(), outcome: z.string().nullable() }),
+      [
+        "task",
+        "update",
+        task.ref,
+        "--title",
+        "Measure the board",
+        "--no-place",
+        "--outcome",
+        "Width in mm",
+        "--me",
+      ],
+      "",
+    );
+    expect(changed).toEqual({ title: "Measure the board", place: null, outcome: "Width in mm" });
+
+    const places = await data(
+      z.array(z.object({ name: z.string() })),
+      ["place", "rename", "the", "shed", "--to", "the barn", "--me"],
+      "",
+    );
+    expect(places.map((place) => place.name)).toContain("the barn");
+  });
+
+  test("the --no- forms clear, one given with its value is refused, and so is a change of nothing", async () => {
+    await octo(["project", "create", "NOF", "No forms", "--me"], "");
+    const line = await data(
+      z.object({ ref: z.string() }),
+      ["line", "add", "Forms", "--done-when", "Done.", "--repo", "NOF", "--where", "up_next", "--me"],
+      "",
+    );
+    const task = await data(
+      z.object({ ref: z.string() }),
+      ["task", "file", "Weigh it", "--line", line.ref, "--outcome", "Grams", "--field", "Grams", "--me"],
+      "",
+    );
+    const cleared = await data(
+      z.object({ outcome: z.string().nullable(), fields: z.array(z.string()) }),
+      ["task", "update", task.ref, "--no-outcome", "--no-fields", "--me"],
+      "",
+    );
+    expect(cleared).toEqual({ outcome: "", fields: [] });
+    expect((await octo(["task", "update", task.ref, "--me"], "")).code).toBe(2);
+    const both = await octo(["task", "update", task.ref, "--place", "the bench", "--no-place", "--me"], "");
+    expect(both.code).toBe(2);
+    expect(both.stdout + both.stderr).toContain("Pass --place or --no-place, not both");
+    expect((await octo(["line", "update", line.ref, "-r", "NOF", "--no-repo", "--me"], "")).code).toBe(2);
+    // Up next, nobody works on it yet: it may name no repo, and is the developer's own once it starts.
+    const bare = await data(
+      z.object({ repos: z.array(z.string()) }),
+      ["line", "update", line.ref, "--no-repo", "--me"],
+      "",
+    );
+    expect(bare.repos).toEqual([]);
+  });
+
+  test("places are put in order, a rename to a taken name is refused, and a saved view is renamed", async () => {
+    for (const name of ["the cellar", "the attic"]) await octo(["place", "add", name, "--me"], "");
+    const moved = await data(
+      z.array(z.object({ name: z.string() })),
+      ["place", "move", "the", "attic", "--first", "--me"],
+      "",
+    );
+    expect(moved[0]?.name).toBe("the attic");
+    expect((await octo(["place", "move", "the", "attic", "--me"], "")).code).toBe(2);
+    const taken = await octo(["place", "rename", "the", "attic", "--to", "the cellar", "--me"], "");
+    expect(taken.code).not.toBe(0);
+    expect(taken.stdout + taken.stderr).toContain("There is a place called the cellar already");
+    await octo(["view", "save", "stuck", "status:blocked", "--me"], "");
+    const view = await data(
+      z.object({ name: z.string(), query: z.string() }),
+      ["view", "rename", "stuck", "waiting", "--me"],
+      "",
+    );
+    expect(view).toEqual({ name: "waiting", query: "status:blocked" });
   });
 });

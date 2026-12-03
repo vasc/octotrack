@@ -18,6 +18,7 @@ import { homeLines } from "../../lib/lines.ts";
 import { ApiError } from "../../api/client.ts";
 import { notFoundTitle, RefNotFound } from "./RefNotFound.tsx";
 import { useBootstrap } from "../../hooks/useBootstrap.ts";
+import { useQueueEntry } from "../../hooks/usePullRequests.ts";
 
 /** Any item, by ref: what it is, what it connects to, what is out of date about it, and how it got here. */
 export function EntityPanel({ entityRef }: { entityRef: string }) {
@@ -27,6 +28,7 @@ export function EntityPanel({ entityRef }: { entityRef: string }) {
   const h = useHome();
   const failures = useBootstrap().data?.syncFailures ?? [];
   const lines = homeLines(h.home.data);
+  const queued = useQueueEntry(detail.data?.entity);
   const retry = () => void detail.refetch();
   if (detail.data === undefined) {
     // A ref nothing answers to: said as such, not as a failure to load.
@@ -94,7 +96,7 @@ export function EntityPanel({ entityRef }: { entityRef: string }) {
       back={back}
     >
       {stale === null ? null : <StaleNote at={detail.dataUpdatedAt} what={summary.ref} onRetry={retry} />}
-      <EntityBody entity={entity} links={links} lines={lines} syncFailures={failures} />
+      <EntityBody entity={entity} links={links} lines={lines} syncFailures={failures} queued={queued} />
       <OpenDrift drift={openDrift} />
       <LinkList entityRef={summary.ref} links={links} linked={linked} />
       <UpdatesSection target={summary.ref} updates={updates} />

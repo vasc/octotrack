@@ -227,18 +227,7 @@ function prRules(ctx: Ctx, graph: GraphSnapshot): DesiredDrift[] {
         suggestion: `Address the review on ${pr.ref}, or: ${ack(pr.ref)}`,
       });
     }
-    if (pr.mergeable === "conflicting") {
-      desired.push({
-        rule: "pr-conflicting",
-        dedupeKey: `pr-conflicting:${pr.ref}`,
-        fingerprint: pr.headSha,
-        target: pr.ref,
-        cause: null,
-        project: pr.project,
-        message: `${pr.ref} has merge conflicts`,
-        suggestion: `Resolve the conflicts on ${pr.ref}, or: ${ack(pr.ref)}`,
-      });
-    }
+    // A conflict is a fact on the pull request, told to its agent (D20), not drift for whoever reads drift.
     if (pr.state === "open" && graph.from(pr.ref, "implements").length === 0) {
       desired.push({
         rule: "pr-without-issue",

@@ -554,7 +554,7 @@ describe("TopBar", () => {
       />,
     );
 
-  test("one row: the name, Lines, For you with how much waits, then New line and More", () => {
+  test("one row: the name, Lines, For you with how much waits, Pull requests, then New line and More", () => {
     const onNewLine = mock(() => {});
     const view = bar("/", 11, onNewLine);
     const nav = within(view.getByRole("navigation", { name: "Main" }));
@@ -562,6 +562,8 @@ describe("TopBar", () => {
       "Octotrack",
       "Lines",
       "For you11",
+      // The phone's short name rides along, shown only where the whole one has no room.
+      "Pull requestsPRs",
     ]);
     const forYou = nav.getByRole("link", { name: "For you, 11 waiting" });
     expect(forYou.getAttribute("href")).toBe("/");
@@ -1947,6 +1949,7 @@ describe("answers on their line", () => {
           scopedSteps: 0,
           answers: [answer({}), answer({ ref: "D-2", answer: "USB-C", status: "carried_out" })],
           prs: [],
+          places: {},
         }}
       />,
     );
@@ -2817,17 +2820,21 @@ describe("LinePrs", () => {
     number: 15,
     title: "Print the lid",
     url: "https://github.com/acme/app/pull/15",
-    readyBy: "panel-widgets",
-    readyAt: "2026-11-19T10:00:00.000Z",
-    readyWhy: "Printed and fits; checks pass.",
-    readySha: "abc",
+    stateKind: "ready",
+    stateLabel: "Ready to merge",
+    stateBy: "panel-widgets",
+    stateAt: "2026-11-19T10:00:00.000Z",
+    stateDetail: "Printed and fits; checks pass.",
+    stateSha: "abc",
+    queuedAt: "2026-11-19T10:00:00.000Z",
+    queueRank: 1,
     review: "approved",
   });
   const open = pr({ ref: "PR-1", number: 14, title: "Print the base", checks: "failing" });
   const draft = pr({ ref: "PR-3", number: 16, title: "Try a thinner lid", state: "draft", checks: "none" });
 
-  test("lists them in the order given, a ready one saying so, who said it and why, each out to GitHub", () => {
-    const view = render(<LinePrs prs={[ready, open, draft]} />);
+  test("lists them in the order given, each with its agent's state, who set it and why, each out to GitHub", () => {
+    const view = render(<LinePrs prs={[ready, open, draft]} places={{}} />);
     const rows = view.getAllByRole("article");
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
       "Ready to merge: Print the lid",
@@ -2846,24 +2853,48 @@ describe("LinePrs", () => {
     expect(within(rows[0] ?? document.body).queryByText("pushed to since")).toBeNull();
   });
 
+  test("a state in the agent's own words, with its place in the repo's queue: Fixing conflict · 1st in OCT", () => {
+    const fixing = pr({
+      ref: "PR-4",
+      title: "Split line ranks out",
+      stateKind: "working",
+      stateLabel: "Fixing conflict",
+      stateBy: "owl",
+      queuedAt: "2026-11-19T10:00:00.000Z",
+    });
+    const view = render(<LinePrs prs={[fixing]} places={{ "PR-4": { repo: "OCT", place: 1, of: 3 } }} />);
+    const row = view.getByRole("article", { name: "Fixing conflict: Split line ranks out" });
+    within(row).getByText("Fixing conflict");
+    within(row).getByText("1st in OCT");
+  });
+
+  test("only a ready one is in the colour for what needs you", () => {
+    const working = pr({ ref: "PR-4", stateKind: "working", stateLabel: "Checks running" });
+    const view = render(<LinePrs prs={[ready, working]} places={{}} />);
+    const tones = [...view.container.querySelectorAll(".ui-kind")].map((each) =>
+      each.getAttribute("data-tone"),
+    );
+    expect(tones).toEqual(["needs", "none"]);
+  });
+
   test("checks never run and no review add no empty fact", () => {
-    const view = render(<LinePrs prs={[draft]} />);
+    const view = render(<LinePrs prs={[draft]} places={{}} />);
     expect(view.container.querySelectorAll(".ui-fact")).toHaveLength(1);
   });
 
-  test("a push after it was said to be ready shows beside it", () => {
-    const view = render(<LinePrs prs={[{ ...ready, headSha: "def" }]} />);
+  test("a push after its state was set shows beside it", () => {
+    const view = render(<LinePrs prs={[{ ...ready, headSha: "def" }]} places={{}} />);
     view.getByText("pushed to since");
   });
 
   test("one said ready that is still a draft says so, since GitHub will not merge a draft", () => {
-    const view = render(<LinePrs prs={[{ ...ready, state: "draft" }]} />);
+    const view = render(<LinePrs prs={[{ ...ready, state: "draft" }]} places={{}} />);
     view.getByText("Ready to merge");
     view.getByText("draft");
   });
 
   test("with none, it draws nothing", () => {
-    const view = render(<LinePrs prs={[]} />);
+    const view = render(<LinePrs prs={[]} places={{}} />);
     expect(view.container.innerHTML).toBe("");
   });
 });

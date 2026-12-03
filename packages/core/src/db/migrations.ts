@@ -421,6 +421,55 @@ const MIGRATIONS: readonly Migration[] = [
   CREATE UNIQUE INDEX line_claims_one_owner ON line_claims(line) WHERE role = 'owner';
   CREATE UNIQUE INDEX line_claims_one_scoper ON line_claims(line) WHERE role = 'scoper';
   `,
+  // A merge queue per repo (D20). Ready to merge becomes one kind of the state an agent sets in its own words, and a
+  // pull request said ready before keeps it, with its words, and an open one joins its repo's queue in the order it was
+  // said ready. Beside the state sit the facts Octotrack sees: GitHub's
+  // word on merging, the merge commit, conflicts and how far behind main it is. A repo's queue holds its own state:
+  // held, the merge method, an after-merge command, main's checks, and what the server still owes it: the follow-up of
+  // the last merge (followedMerge lags lastMerged until it starts) and a fresh conflict check (checkWanted after
+  // checkedAt), kept here so a merge an agent reports, or a server restart, loses neither. A developer's own ready says
+  // nobody is to be told, as the queue now records it: no queuedBy.
+  `
+  ALTER TABLE prs ADD COLUMN mergeSha TEXT;
+  ALTER TABLE prs ADD COLUMN mergeState TEXT NOT NULL DEFAULT 'unknown';
+  ALTER TABLE prs ADD COLUMN stateKind TEXT;
+  ALTER TABLE prs ADD COLUMN stateLabel TEXT;
+  ALTER TABLE prs ADD COLUMN stateDetail TEXT;
+  ALTER TABLE prs ADD COLUMN stateBy TEXT;
+  ALTER TABLE prs ADD COLUMN stateAt TEXT;
+  ALTER TABLE prs ADD COLUMN stateSha TEXT;
+  ALTER TABLE prs ADD COLUMN queuedAt TEXT;
+  ALTER TABLE prs ADD COLUMN queuedBy TEXT;
+  ALTER TABLE prs ADD COLUMN queueRank REAL;
+  ALTER TABLE prs ADD COLUMN conflictFiles TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE prs ADD COLUMN conflictSince TEXT;
+  ALTER TABLE prs ADD COLUMN behindBy INTEGER;
+  UPDATE prs SET stateKind = 'ready', stateLabel = 'Ready to merge', stateDetail = readyWhy, stateBy = readyBy,
+    stateAt = readyAt, stateSha = readySha
+   WHERE readyAt IS NOT NULL;
+  UPDATE prs SET queuedAt = readyAt, queuedBy = NULLIF(readyBy, 'dev'),
+    queueRank = (SELECT COUNT(*) FROM prs AS earlier
+                  WHERE earlier.project = prs.project AND earlier.readyAt IS NOT NULL
+                    AND earlier.state IN ('open', 'draft')
+                    AND (earlier.readyAt < prs.readyAt OR (earlier.readyAt = prs.readyAt AND earlier.ref <= prs.ref)))
+   WHERE readyAt IS NOT NULL AND project IS NOT NULL AND state IN ('open', 'draft');
+  ALTER TABLE prs DROP COLUMN readyBy;
+  ALTER TABLE prs DROP COLUMN readyAt;
+  ALTER TABLE prs DROP COLUMN readyWhy;
+  ALTER TABLE prs DROP COLUMN readySha;
+  CREATE INDEX prs_queue ON prs(project, queueRank) WHERE queuedAt IS NOT NULL;
+  CREATE TABLE merge_queues (
+    repo TEXT PRIMARY KEY REFERENCES projects(ref), heldBy TEXT, heldAt TEXT, heldWhy TEXT,
+    mergeMethod TEXT NOT NULL DEFAULT 'squash', afterMerge TEXT, afterMergeIn TEXT,
+    mainChecks TEXT NOT NULL DEFAULT 'none', mainSha TEXT, lastMerged TEXT, lastMergedAt TEXT,
+    runPr TEXT, runAt TEXT, runExitCode INTEGER, runOutput TEXT, updatedAt TEXT NOT NULL,
+    followedMerge TEXT, checkWanted TEXT, checkedAt TEXT, factsFrom TEXT
+  );
+  CREATE TABLE pr_overlaps (
+    a TEXT NOT NULL REFERENCES prs(ref), b TEXT NOT NULL REFERENCES prs(ref), files TEXT NOT NULL,
+    foundAt TEXT NOT NULL, PRIMARY KEY (a, b)
+  );
+  `,
 ];
 
 const UserVersion = z.object({ user_version: z.number().int() });

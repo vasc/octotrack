@@ -42,7 +42,7 @@ importance. Loading, a failed part and not found follow `Line-States.dc.html` st
 ### components/entity/IssuePanel.tsx
 
 - Designed in: Panels.dc.html, state A; Items.dc.html, states A, B, D (a task opened by its ref)
-- What it shows: the crumb "L-57 Wall mount for the 4-inch square [forward] PANEL-4", the title, "Blocked · nobody holds it · acme/homepanel", the body, a note when it waits on you, Pull requests, Activity, then "Tell whoever takes L-57". A task shows TaskCard or TaskClosed instead.
+- What it shows: the crumb "L-57 Wall mount for the 4-inch square [forward] PANEL-4", the title, "Blocked · nobody holds it · acme/homepanel", the body, a note when it waits on you, Pull requests, Activity, then "Tell whoever takes L-57". A task shows TaskCard or TaskClosed instead. "Edit" sits with the title, quiet, and opens IssueEditSheet.
 - Changes from today:
   - The status is a word in the row of facts ("Blocked"), not after "Issue".
   - The crumb uses [forward], and the repo is its GitHub name.
@@ -70,16 +70,14 @@ importance. Loading, a failed part and not found follow `Line-States.dc.html` st
 
 ### components/entity/PrPanel.tsx
 
-- Designed in: Panels.dc.html, state B
-- What it shows: "Open · acme/stack#4 [out] · by dana · 9 days · +33 −2"; then its facts, a conflict first among them ("Merge [triangle] conflicts with main; feat/draft-prs needs a rebase", the warm mark, no box and no red), then Checks, Review, Branch and Synced; then the body.
+- Designed in: Panels.dc.html, state B; triage/Q-Entry.dc.html for an entry of a merge queue
+- What it shows: "Open · acme/stack#4 [out] · by dana · 9 days · +33 −2"; then its facts, a conflict first among them ("Merge [triangle] conflicts with main in src/store.ts, since PR-86 merged", or without a checkout "conflicts with main; feat/draft-prs needs a rebase", the warm mark, no box and no red); then State, the state its agent set with its mark and who set it, how long ago ("[dot] Ready to merge by fox, 2 hours"); Queue ("3rd of 5 in OCT's queue", or "not queued"); GitHub, only when it won't merge it ("[triangle] won't merge it: An approving review is required") or has not worked it out ("not known yet if it will merge"); Behind main ("3 commits"); Overlaps ("PR-93 in store.ts"); Checks, Review, Branch and Synced; then the agent's detail and the body. Who was told what, and every state, move and reason, are in its Activity.
 - Changes from today:
-  - State, link, author, age and size move into one row of facts; the external link carries [out].
-  - What needs attention comes first among its facts, in words: a conflict is the Merge fact with the warm mark, no box and no red.
-  - Checks and Review read "none run" and "none asked" (today "none"); Mergeable is said by the Merge fact instead of its own pair; Synced reads "2 min ago".
-  - The size uses the same minus as everywhere ("−").
-- Loading: never loads on its own: given the pull request by EntityBody.
+  - The state its agent set, its place in its repo's queue, GitHub's refusal, the files it conflicts in and the merge that caused it, and overlaps with other entries (D20).
+  - Mergeable is said by nothing: only a refusal shows.
+- Loading: never loads on its own: given the pull request by EntityBody; its place in a queue it is in comes a moment later, until then Queue is left out.
 - Error: when sync has stopped for its repo, Synced says so in place: "stale since 14:20: gh is not logged in".
-- Empty: nothing needing attention: the Merge fact is left out; an empty body is left out.
+- Empty: nothing needing attention: the Merge and GitHub facts are left out; no state set: State is left out; an empty body is left out.
 
 ### components/entity/EventList.tsx
 

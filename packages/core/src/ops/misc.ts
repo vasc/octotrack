@@ -253,6 +253,19 @@ export const miscOps = [
     return saved;
   }),
 
+  bind(contracts.viewRename, (ctx, input) => {
+    assertNotBuiltin(ctx, input.name);
+    assertNotBuiltin(ctx, input.to);
+    const [view] = rows(ctx, ViewRow, "SELECT * FROM views WHERE name = ?", [input.name]);
+    if (view === undefined) throw new OctoError("not_found", `No saved view called ${input.name}`);
+    if (input.to === view.name) return view;
+    if (rows(ctx, ViewRow, "SELECT * FROM views WHERE name = ?", [input.to]).length > 0) {
+      throw new OctoError("conflict", `There is a view called ${input.to} already`, "Pick another name.");
+    }
+    ctx.sql.run("UPDATE views SET name = ? WHERE name = ?", [input.to, view.name]);
+    return { ...view, name: input.to };
+  }),
+
   bind(contracts.viewList, (ctx) => rows(ctx, ViewRow, "SELECT * FROM views ORDER BY position, name")),
 
   bind(contracts.viewRemove, (ctx, input) => {

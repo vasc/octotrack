@@ -47,6 +47,10 @@ const DEVELOPER_OPS: ReadonlySet<string> = new Set([
   "task.cant",
   "place.add",
   "place.remove",
+  "place.rename",
+  "place.move",
+  "task.update",
+  "line.update",
   "line.done_when",
   "line.done_when_answer",
   "line.summarize",
@@ -70,7 +74,11 @@ const DEVELOPER_OPS: ReadonlySet<string> = new Set([
 ]);
 function execute(name: string, input: unknown): void {
   const serverOnly =
-    (name.startsWith("runner.") && name !== "runner.retry") || name.endsWith(".woken") || name === "pr.sync";
+    (name.startsWith("runner.") && name !== "runner.retry") ||
+    name.endsWith(".woken") ||
+    name === "pr.sync" ||
+    name === "queue.facts" ||
+    name === "queue.after_merge";
   const caller = serverOnly ? { ...h.as, system: true } : h.as;
   h.tracker.execute(name, input, DEVELOPER_OPS.has(name) ? { ...caller, developer: true } : caller);
 }
@@ -81,7 +89,7 @@ beforeEach(() => {
   h.tracker.subscribe(() => {
     notifications += 1;
   });
-  h.call(c.projectCreate, { key: "OCT", name: "Octotrack" });
+  h.call(c.projectCreate, { key: "OCT", name: "Octotrack", repo: "a/b" });
   h.call(c.issueCreate, { project: "OCT", title: "An issue" });
   h.call(c.decisionAsk, {
     title: "A decision",
@@ -133,6 +141,25 @@ const EVERY_WRITE: readonly (readonly [string, unknown])[] = [
   ["pr.upsert", { repo: "a/b", number: 1, title: "Renamed", state: "open" }],
   ["pr.sync", { prs: [{ repo: "a/b", number: 2, title: "Another", state: "open" }] }],
   ["pr.ready_to_merge", { ref: "a/b#1", why: "Checks pass" }],
+  ["pr.state", { ref: "a/b#1", kind: "working", label: "Fixing a conflict" }],
+  ["queue.add", { ref: "a/b#2" }],
+  ["queue.move", { ref: "a/b#2", first: true, why: "Smaller" }],
+  ["queue.out", { ref: "a/b#2", why: "Later" }],
+  ["queue.hold", { repo: "OCT", why: "main is red" }],
+  ["queue.resume", { repo: "OCT" }],
+  ["queue.set", { repo: "OCT", mergeMethod: "rebase" }],
+  [
+    "queue.facts",
+    {
+      repo: "OCT",
+      source: "git",
+      since: null,
+      prs: [],
+      overlaps: [],
+      main: { sha: null, checks: "failing" },
+    },
+  ],
+  ["queue.after_merge", { repo: "OCT", pr: null, exitCode: 0, output: "ok" }],
   ["link.add", { from: "OCT-1", rel: "relates", to: "D-1" }],
   ["link.remove", { from: "OCT-1", rel: "relates", to: "D-1" }],
   ["update.post", { body: "Hello", target: "OCT-1" }],
@@ -140,7 +167,8 @@ const EVERY_WRITE: readonly (readonly [string, unknown])[] = [
   ["drift.ack", { target: "OCT", mode: "verified", note: "Fine" }],
   ["drift.scan", {}],
   ["view.save", { name: "Other", query: "kind:pr" }],
-  ["view.remove", { name: "Other" }],
+  ["view.rename", { name: "Other", to: "Others" }],
+  ["view.remove", { name: "Others" }],
   ["watch.create", { spec: SPEC }],
   ["watch.cancel", { refs: ["registered"] }],
   ["agent.note", { note: "Busy" }],
@@ -169,13 +197,17 @@ const EVERY_WRITE: readonly (readonly [string, unknown])[] = [
   ["place.add", { name: "the shed" }],
   ["task.file", { line: "L-1", title: "Measure", place: "the bench", outcome: "Numbers", frees: "OCT-1" }],
   ["line.release", {}],
+  ["task.update", { ref: "OCT-2", place: "the shed" }],
   ["task.reply", { ref: "OCT-2", body: "Which bench?" }],
   ["task.done", { ref: "OCT-2", result: "12 mm" }],
   ["task.cant", { ref: "OCT-3", why: "No scale" }],
   ["held.withdraw", { refs: ["OCT-5"] }],
-  ["place.remove", { name: "the shed" }],
+  ["place.rename", { name: "the shed", to: "the barn" }],
+  ["place.move", { name: "the barn", after: null }],
+  ["place.remove", { name: "the barn" }],
   ["held.confirm", { refs: ["D-4"] }],
   ["line.summarize", { ref: "L-1", headline: "Going well.", summary: "All good." }],
+  ["line.update", { ref: "L-1", title: "Renamed" }],
   ["line.done_when_answer", { ref: "L-1", accept: true }],
   ["line.done_when", { ref: "L-1", doneWhen: "It ships." }],
   ["line.propose_done", { ref: "L-1", why: "It shipped." }],

@@ -15,6 +15,7 @@ import {
   EntityDetail,
   EntitySummary,
   FeedPage,
+  GithubMergeState,
   HeldItem,
   HomeView,
   Horizon,
@@ -28,6 +29,7 @@ import {
   LineStart,
   Link,
   LinkRel,
+  MergeMethod,
   Milestone,
   NextWork,
   Notice,
@@ -45,9 +47,12 @@ import {
   ProjectStatus,
   PrReview,
   PrState,
+  PrStateKind,
   PullRequest,
   PushNote,
   PushSubscription,
+  QueuePlace,
+  RepoQueue,
   RunnerClose,
   RunnerDue,
   RunnerStatus,
@@ -139,6 +144,9 @@ export const PrInput = z.strictObject({
   deletions: z.number().int().optional(),
   mergedAt: z.string().nullable().optional(),
   closedAt: z.string().nullable().optional(),
+  /** GitHub's own word on whether it will merge it now. */
+  mergeState: GithubMergeState.optional(),
+  mergeSha: z.string().nullable().optional(),
   issues: z.array(z.string()).optional(),
 });
 export type PrInput = z.infer<typeof PrInput>;
@@ -497,12 +505,14 @@ export const contracts = {
   ),
   planBranchUpdate: write(
     "plan.branch.update",
-    "Change a branch of a line's plan: its title, what it holds up, or its steps",
+    "Change a branch of a line's plan: the step it forks from, its title, what it holds up, or its steps",
     z.strictObject({
       line: z.string(),
       branch: z.string(),
       /** The branch's id, which stays put while addresses shift: given, it wins over the address. */
       id: z.number().int().optional(),
+      /** The step it forks from now; never one of its own, or of a branch growing from it. */
+      from: StepRef.optional(),
       title: Text.optional(),
       holdsUp: StepRef.nullable().optional(),
       steps: z.array(Text).min(1).optional(),
@@ -687,9 +697,36 @@ export const contracts = {
     z.strictObject({ ref: z.string(), why: Text }),
     Issue,
   ),
+  taskUpdate: write(
+    "task.update",
+    "Change an open task: its title, words, place, what to report, or its named outcomes",
+    z.strictObject({
+      ref: z.string(),
+      title: Text.optional(),
+      body: z.string().optional(),
+      /** Where it is done; a place not on the list yet is added to it, and null takes the place away. */
+      place: z.string().nullable().optional(),
+      /** What to send back; null means nothing, so Done needs no words. */
+      outcome: Text.nullable().optional(),
+      fields: z.array(Text).max(12).optional(),
+    }),
+    Issue,
+  ),
   placeList: read("place.list", "The places the developer does tasks, in their order", Empty, z.array(Place)),
   placeAdd: write("place.add", "Add a place", z.strictObject({ name: Text }), z.array(Place)),
   placeRemove: write("place.remove", "Remove a place", z.strictObject({ name: z.string() }), z.array(Place)),
+  placeRename: write(
+    "place.rename",
+    "Rename a place; its open tasks move with it",
+    z.strictObject({ name: z.string(), to: Text }),
+    z.array(Place),
+  ),
+  placeMove: write(
+    "place.move",
+    "Put a place after another in the list, or first",
+    z.strictObject({ name: Text, after: Text.nullable() }),
+    z.array(Place),
+  ),
   heldList: read(
     "held.list",
     "Questions and tasks held on a line, each saying whether it is still current",
@@ -747,6 +784,20 @@ export const contracts = {
     "line.done_when",
     "Set a line's done when (the developer), or propose a new one, with why (its agents)",
     z.strictObject({ ref: z.string(), doneWhen: Text, why: z.string().trim().min(1).optional() }),
+    Line,
+  ),
+  lineUpdate: write(
+    "line.update",
+    "Rename a line, change the repos it works in, or, while it is proposed, what is recommended for it and why; its done when and summary have their own commands",
+    z.strictObject({
+      ref: z.string(),
+      title: Text.optional(),
+      repos: z.array(z.string()).optional(),
+      recommendation: LinePlacement.optional(),
+      why: Text.optional(),
+      /** Only on a proposal; null takes it away. */
+      urgent: UrgentReason.nullable().optional(),
+    }),
     Line,
   ),
   lineDoneWhenAnswer: write(
@@ -836,6 +887,10 @@ export const contracts = {
       kind: DecisionKind.optional(),
       priority: Priority.optional(),
       project: z.string().nullable().optional(),
+      /** The line it is on; null leaves it on none. An issue given with it must be on that line. */
+      line: z.string().nullable().optional(),
+      /** The issue it is about, which puts it on that issue's line; null keeps its line and no issue. */
+      issue: z.string().nullable().optional(),
       options: z.array(OptionInput).optional(),
       recommendation: z.string().nullable().optional(),
       /** Why the recommendation: a question on a line needs one. */
@@ -955,7 +1010,7 @@ export const contracts = {
   prUpsert: write("pr.upsert", "Create or update a pull request", PrInput, PullRequest),
   prReadyToMerge: write(
     "pr.ready_to_merge",
-    "Say a pull request is ready to merge, by your own judgment of what ready means for its repo and its developer; ready false takes it back",
+    "Say a pull request is ready to merge, by your own judgment, which queues it at the back of its repo's merge queue if it is not queued; ready false takes the state back",
     z.strictObject({
       /** PR-12, or owner/repo#12. */
       ref: z.string().min(1),
@@ -964,7 +1019,128 @@ export const contracts = {
       /** Why it is ready, which the developer reads beside it. */
       why: z.string().optional(),
     }),
-    PullRequest,
+    QueuePlace,
+  ),
+  prState: write(
+    "pr.state",
+    "Set the state of a pull request in your own words: a kind (ready, working, waiting, blocked), a short label, and detail. Ready queues it",
+    z.strictObject({
+      /** PR-12, or owner/repo#12. */
+      ref: z.string().min(1),
+      kind: PrStateKind,
+      /** Your own short words, shown as the state: "Fixing conflict". Default: the kind's own words. */
+      label: z.string().trim().max(80).optional(),
+      /** As long as it needs, in markdown. */
+      detail: z.string().optional(),
+    }),
+    QueuePlace,
+  ),
+  queueAdd: write(
+    "queue.add",
+    "Put a pull request at the back of its repo's merge queue",
+    z.strictObject({ ref: z.string().min(1), why: z.string().optional() }),
+    QueuePlace,
+  ),
+  queueOut: write(
+    "queue.out",
+    "Take a pull request out of its repo's merge queue; its agent is told why",
+    z.strictObject({ ref: z.string().min(1), why: z.string().optional() }),
+    QueuePlace,
+  ),
+  queueMove: write(
+    "queue.move",
+    "Move an entry in its repo's merge queue, with a reason every agent and the developer reads; the agents whose entries moved are told",
+    z
+      .strictObject({
+        ref: z.string().min(1),
+        before: z.string().optional(),
+        after: z.string().optional(),
+        first: z.boolean().optional(),
+        last: z.boolean().optional(),
+        why: Text,
+      })
+      .refine(
+        (input) =>
+          [
+            input.before !== undefined,
+            input.after !== undefined,
+            input.first === true,
+            input.last === true,
+          ].filter(Boolean).length === 1,
+        { error: "Say where: one of before, after, first or last" },
+      ),
+    QueuePlace,
+  ),
+  queueHold: write(
+    "queue.hold",
+    "Hold a repo's merge queue, with a reason the developer sees first",
+    z.strictObject({ repo: z.string().min(1), why: Text }),
+    RepoQueue,
+  ),
+  queueResume: write(
+    "queue.resume",
+    "Resume a held merge queue",
+    z.strictObject({ repo: z.string().min(1), why: z.string().optional() }),
+    RepoQueue,
+  ),
+  queueSet: write(
+    "queue.set",
+    "Set a repo's merge method, used by the Merge button, and a command run after each merge: an argument list run with no shell, in an absolute folder; null clears it",
+    z.strictObject({
+      repo: z.string().min(1),
+      mergeMethod: MergeMethod.optional(),
+      afterMerge: z
+        .strictObject({
+          argv: z.array(z.string().min(1)).min(1, { error: "Give the command and its arguments" }),
+          in: z.string().refine((path) => path.startsWith("/"), { error: "An absolute folder" }),
+        })
+        .nullable()
+        .optional(),
+    }),
+    RepoQueue,
+  ),
+  queueShow: read(
+    "queue.show",
+    "Each repo's merge queue in order, with every entry's state, the facts beside it, and open pull requests not queued",
+    z.strictObject({ repo: z.string().optional() }),
+    z.array(RepoQueue),
+  ),
+  queueFacts: write(
+    "queue.facts",
+    "Record what the server found against main: conflicts, how far behind, overlaps between queued entries, and main's checks",
+    z.strictObject({
+      repo: z.string().min(1),
+      /** In a checkout on this machine, exactly, or from GitHub's flag. */
+      source: z.enum(["git", "github"]),
+      /** The merge that brought these facts, when one did. */
+      since: z.string().nullable(),
+      prs: z.array(
+        z.strictObject({
+          ref: z.string(),
+          conflicts: z.array(z.string()),
+          behindBy: z.number().int().nullable(),
+        }),
+      ),
+      /** Every overlap between queued entries, replacing those found before; left out, they stay as they are. */
+      overlaps: z
+        .array(z.strictObject({ a: z.string(), b: z.string(), files: z.array(z.string()).min(1) }))
+        .optional(),
+      main: z.strictObject({ sha: z.string().nullable(), checks: PrChecks }).optional(),
+      /** The owed check these facts answer, as the server read it before checking; a later ask stays owed. */
+      checked: z.string().nullable().optional(),
+    }),
+    RepoQueue,
+  ),
+  queueAfterMerge: write(
+    "queue.after_merge",
+    "Record how a repo's after-merge command went",
+    z.strictObject({
+      repo: z.string().min(1),
+      pr: z.string().nullable(),
+      exitCode: z.number().int(),
+      output: z.string(),
+    }),
+    RepoQueue,
   ),
   prSync: write(
     "pr.sync",
@@ -976,7 +1152,12 @@ export const contracts = {
       /** Repos it could not reach, shown in the dashboard: a silent failure means quietly stale PR status. */
       failures: z.array(z.strictObject({ repo: z.string(), error: z.string() })).optional(),
     }),
-    z.object({ synced: z.number().int(), changed: z.array(z.string()) }),
+    z.object({
+      synced: z.number().int(),
+      changed: z.array(z.string()),
+      /** Those that merged in this sync, for the server's conflict check and after-merge command. */
+      merged: z.array(z.string()),
+    }),
   ),
   prList: read("pr.list", "List pull requests, those needing attention first", ListInput, z.array(PrCard)),
 
@@ -1072,6 +1253,12 @@ export const contracts = {
     "view.save",
     "Save a named filter",
     z.strictObject({ name: z.string().min(1), query: z.string() }),
+    View,
+  ),
+  viewRename: write(
+    "view.rename",
+    "Rename a saved filter; its filter stays",
+    z.strictObject({ name: z.string(), to: z.string().trim().min(1) }),
     View,
   ),
   viewList: read("view.list", "List saved filters", Empty, z.array(View)),

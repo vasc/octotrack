@@ -18,6 +18,8 @@ export interface LineActionsProps {
   /** For a proposal: the open lines it could fold into instead. */
   foldTargets?: readonly Line[];
   onFold?: (into: string) => void;
+  /** Opens the line's title, done when and repos to change. */
+  onEdit?: () => void;
 }
 
 /** How to move a line: the moves its state allows in one row, the main one first, and the rarer ones under More. */
@@ -29,6 +31,7 @@ export function LineActions({
   held,
   foldTargets = [],
   onFold,
+  onEdit,
 }: LineActionsProps) {
   const [mode, setMode] = useState<"table" | "fold" | null>(null);
   if (mode === "table") {
@@ -82,6 +85,7 @@ export function LineActions({
           Not a line
         </Button>
       ) : null}
+      {onEdit === undefined ? null : <Button onClick={onEdit}>Edit</Button>}
       {line.state === "proposed" || line.state === "dropped" ? null : (
         <Menu
           label={canFold ? "More: drop this line, fold it into another" : "More: drop this line"}

@@ -1,4 +1,4 @@
-import type { EntityDetail, Line, SyncFailure } from "@octotrack/core/schemas";
+import type { EntityDetail, Line, QueueEntry, SyncFailure } from "@octotrack/core/schemas";
 import { humanize, syncReason } from "../../lib/format.ts";
 import { Facts } from "../ui/Facts.tsx";
 import { List } from "../ui/List.tsx";
@@ -22,6 +22,7 @@ export function EntityBody({
   links,
   lines,
   syncFailures = [],
+  queued = {},
 }: {
   entity: EntityDetail["entity"];
   links: EntityDetail["links"];
@@ -29,6 +30,8 @@ export function EntityBody({
   lines: readonly Line[];
   /** Repos whose pull request status has stopped updating. */
   syncFailures?: readonly SyncFailure[];
+  /** A pull request's entry in its repo's merge queue, and that queue's repo and length, while it is queued. */
+  queued?: { entry?: QueueEntry; queue?: { repo: string; of: number } };
 }) {
   // A line has a panel of its own, which EntityPanel shows instead.
   if ("doneWhen" in entity) return null;
@@ -43,6 +46,8 @@ export function EntityBody({
     return (
       <PrPanel
         pr={entity}
+        entry={queued.entry}
+        queue={queued.queue}
         stale={
           failure === undefined ? undefined : { since: failure.updatedAt, reason: syncReason(failure.error) }
         }

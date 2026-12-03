@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { windingDown } from "../agents/claims.ts";
 import { contracts, type PrInput } from "../contracts.ts";
-import { extractIssueRefs, implementedRefs, normalizeRef, parseRepoPrRef } from "../refs.ts";
-import { notFound } from "../errors.ts";
-import type { EventAttrs, Issue, Line, PullRequest } from "../schemas.ts";
+import { extractIssueRefs, implementedRefs, normalizeRef } from "../refs.ts";
+import type { EventAttrs, Issue, Line, PullRequest, QueuedAt } from "../schemas.ts";
 import type { EventTypeName } from "../query/values.ts";
 import { applyPatch, countOf, emit, nextNumber } from "../store/common.ts";
 import { type Ctx, rows } from "../store/context.ts";
@@ -14,6 +13,7 @@ import { PrRow, ProjectRow } from "../store/rows.ts";
 import { bind } from "./bind.ts";
 import { buildPrCard, comparePrCards } from "./cards.ts";
 import { addLink, wasRemoved } from "./links.ts";
+import { afterSync, placesOf } from "./queue.ts";
 
 function prAttrs(pr: PullRequest): EventAttrs {
   return {
@@ -114,8 +114,8 @@ function requirePr(ctx: Ctx, repo: string, number: number): PullRequest {
 function insertPr(ctx: Ctx, input: PrInput): PullRequest {
   const ref = `PR-${nextNumber(ctx, "pr")}`;
   ctx.sql.run(
-    `INSERT INTO prs (ref, repo, number, project, title, body, url, state, checks, review, mergeable, headRef, baseRef, headSha, author, additions, deletions, mergedAt, closedAt, version, createdAt, updatedAt, syncedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+    `INSERT INTO prs (ref, repo, number, project, title, body, url, state, checks, review, mergeable, headRef, baseRef, headSha, author, additions, deletions, mergedAt, closedAt, mergeState, mergeSha, version, createdAt, updatedAt, syncedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
     [
       ref,
       input.repo,
@@ -136,6 +136,8 @@ function insertPr(ctx: Ctx, input: PrInput): PullRequest {
       input.deletions ?? 0,
       input.mergedAt ?? null,
       input.closedAt ?? null,
+      input.mergeState ?? "unknown",
+      input.mergeSha ?? null,
       ctx.now,
       ctx.now,
       ctx.now,
@@ -171,13 +173,14 @@ function changeHeadline(
   return { type: "pr.updated", summary: `${label} updated (${fields.join(", ")}): ${pr.title}` };
 }
 
-function upsertPr(ctx: Ctx, input: PrInput): { pr: PullRequest; changed: boolean } {
+function upsertPr(ctx: Ctx, input: PrInput): { pr: PullRequest; changed: boolean; merged: boolean } {
   const existing = getPrByNumber(ctx, input.repo, input.number);
   const issues = implementedIssues(ctx, existing?.ref ?? null, input);
   const line = lineOf(issues);
   let pr: PullRequest;
   let changed = false;
   let pushed = false;
+  let merged = false;
   if (existing === null) {
     pr = insertPr(ctx, input);
     changed = true;
@@ -220,6 +223,8 @@ function upsertPr(ctx: Ctx, input: PrInput): { pr: PullRequest; changed: boolean
       deletions: input.deletions,
       mergedAt: input.mergedAt,
       closedAt: input.closedAt,
+      mergeState: input.mergeState,
+      mergeSha: input.mergeSha,
       project:
         existing.project === null
           ? (projectForRepo(ctx, input.repo, [...(input.issues ?? []), ...mentionsIn(input)]) ?? undefined)
@@ -242,6 +247,7 @@ function upsertPr(ctx: Ctx, input: PrInput): { pr: PullRequest; changed: boolean
         changes,
       });
     }
+    merged = afterSync(ctx, existing, pr);
   }
   ctx.sql.run("UPDATE prs SET syncedAt = ? WHERE ref = ?", [ctx.now, pr.ref]);
 
@@ -260,23 +266,15 @@ function upsertPr(ctx: Ctx, input: PrInput): { pr: PullRequest; changed: boolean
     }
   }
   if (!ctx.developer && (existing === null || pushed)) noteLateWork(ctx, pr, issues, existing === null);
-  return { pr: getPr(ctx, pr.ref) ?? pr, changed };
-}
-
-/** A pull request by its ref, PR-12, or as agents have it to hand, owner/repo#12. */
-function requirePrRef(ctx: Ctx, ref: string): PullRequest {
-  const byNumber = parseRepoPrRef(ref);
-  const pr =
-    byNumber === null ? getPr(ctx, normalizeRef(ref)) : getPrByNumber(ctx, byNumber.repo, byNumber.number);
-  if (pr === null) throw notFound(ref);
-  return pr;
+  return { pr: getPr(ctx, pr.ref) ?? pr, changed, merged };
 }
 
 /** Still open: open first, drafts after; ready to merge before either, the latest said first. */
 function comparePrsOnLine(a: PullRequest, b: PullRequest): number {
-  if ((a.readyAt === null) !== (b.readyAt === null)) return a.readyAt === null ? 1 : -1;
-  if (a.readyAt !== null && b.readyAt !== null && a.readyAt !== b.readyAt)
-    return a.readyAt < b.readyAt ? 1 : -1;
+  const readyAt = (pr: PullRequest) => (pr.stateKind === "ready" ? pr.stateAt : null);
+  const [aReady, bReady] = [readyAt(a), readyAt(b)];
+  if ((aReady === null) !== (bReady === null)) return aReady === null ? 1 : -1;
+  if (aReady !== null && bReady !== null && aReady !== bReady) return aReady < bReady ? 1 : -1;
   if (a.state !== b.state) return a.state === "open" ? -1 : 1;
   return a.number - b.number;
 }
@@ -294,52 +292,13 @@ export function openPrsOn(ctx: Ctx, line: string): PullRequest[] {
   ).sort(comparePrsOnLine);
 }
 
-export const prOps = [
-  bind(contracts.prReadyToMerge, (ctx, input) => {
-    const pr = requirePrRef(ctx, input.ref);
-    const ready = input.ready ?? true;
-    const why = input.why?.trim() ?? "";
-    const already = pr.readyAt !== null;
-    // Said again, it is still ready since it was first said, so it keeps its place in the line's list; the words and
-    // the commit are what is said now.
-    const changes = applyPatch(
-      ctx,
-      "prs",
-      pr.ref,
-      pr,
-      ready
-        ? {
-            readyBy: ctx.actor,
-            readyAt: already ? undefined : ctx.now,
-            readyWhy: why === "" ? (already ? undefined : null) : why,
-            readySha: pr.headSha,
-          }
-        : { readyBy: null, readyAt: null, readyWhy: null, readySha: null },
-    );
-    const updated = getPr(ctx, pr.ref) ?? pr;
-    if (Object.keys(changes).length === 0) return updated;
-    const label = `${pr.ref} (${pr.repo}#${pr.number})`;
-    const issues = implementedIssues(ctx, pr.ref, {
-      repo: pr.repo,
-      number: pr.number,
-      title: pr.title,
-      state: pr.state,
-    });
-    emit(ctx, {
-      type: ready ? "pr.ready_to_merge" : "pr.not_ready_to_merge",
-      kind: "pr",
-      ref: pr.ref,
-      project: pr.project,
-      line: lineOf(issues),
-      summary: ready
-        ? `${label} is ready to merge${why === "" ? "" : `: ${why}`}`
-        : `${label} is not ready to merge after all: ${pr.title}`,
-      attrs: prAttrs(updated),
-      changes,
-    });
-    return updated;
-  }),
+/** A line's open pull requests, and each queued one's place in its repo's queue. */
+export function linePrs(ctx: Ctx, line: string): { prs: PullRequest[]; places: Record<string, QueuedAt> } {
+  const prs = openPrsOn(ctx, line);
+  return { prs, places: placesOf(ctx, prs) };
+}
 
+export const prOps = [
   bind(contracts.prUpsert, (ctx, input) => {
     const pr = upsertPr(ctx, input).pr;
     // Reported, not seen on GitHub: until sync confirms it, the runner never closes it.
@@ -363,13 +322,15 @@ export const prOps = [
       );
     }
     const changed: string[] = [];
+    const merged: string[] = [];
     for (const item of input.prs) {
       const result = upsertPr(ctx, item);
       // What it says now is what GitHub says: the runner may act on it.
       ctx.sql.run("UPDATE prs SET githubAt = ? WHERE ref = ?", [ctx.now, result.pr.ref]);
       if (result.changed) changed.push(result.pr.ref);
+      if (result.merged) merged.push(result.pr.ref);
     }
-    return { synced: input.prs.length, changed };
+    return { synced: input.prs.length, changed, merged };
   }),
 
   bind(contracts.prList, (ctx, input) => {

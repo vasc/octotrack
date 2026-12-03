@@ -14,6 +14,8 @@ import type {
   PlanStep,
   Project,
   PullRequest,
+  QueueEntry,
+  RepoQueue,
 } from "@octotrack/core/schemas";
 
 /** Made-up data shared by the /design specimen and the presentational tests, so that both show the same things. */
@@ -90,10 +92,20 @@ export function pr(overrides: Partial<PullRequest> = {}): PullRequest {
     deletions: 2,
     mergedAt: null,
     closedAt: null,
-    readyBy: null,
-    readyAt: null,
-    readyWhy: null,
-    readySha: null,
+    mergeSha: null,
+    mergeState: "clean",
+    stateKind: null,
+    stateLabel: null,
+    stateDetail: null,
+    stateBy: null,
+    stateAt: null,
+    stateSha: null,
+    queuedAt: null,
+    queuedBy: null,
+    queueRank: null,
+    conflictFiles: [],
+    conflictSince: null,
+    behindBy: null,
     version: 1,
     createdAt: AT,
     updatedAt: AT,
@@ -324,6 +336,7 @@ export function lineHome(overrides: Partial<LineHome> = {}): LineHome {
     scopedSteps: 0,
     answers: [],
     prs: [],
+    places: {},
     ...overrides,
   };
 }
@@ -350,6 +363,43 @@ export function planBranch(
     holdsUp: null,
     became: null,
     state: "open",
+    ...overrides,
+  };
+}
+
+/** A pull request in its repo's queue: first, GitHub willing, on no line, unless given. */
+export function queueEntry(overrides: Partial<QueueEntry> = {}): QueueEntry {
+  const entry = overrides.pr ?? pr({ queuedAt: AT, queueRank: 1 });
+  return {
+    pr: entry,
+    place: 1,
+    line: null,
+    agent: null,
+    issues: [],
+    overlaps: [],
+    github: { merges: "yes", reason: null },
+    pushedSince: false,
+    refusalTold: null,
+    ...overrides,
+  };
+}
+
+/** A repo's merge queue: empty, not held, main green, unless given. */
+export function repoQueue(overrides: Partial<RepoQueue> = {}): RepoQueue {
+  return {
+    repo: "OCT",
+    name: "Octotrack",
+    github: "acme/app",
+    conflictsFrom: "git",
+    held: null,
+    settings: { mergeMethod: "squash", afterMerge: null },
+    main: { checks: "passing", sha: "m1", lastMerged: null, lastMergedAt: null, failingTold: null },
+    owed: { followUp: null, check: null },
+    afterMergeRun: null,
+    entries: [],
+    open: [],
+    mergedToday: [],
+    willMerge: 0,
     ...overrides,
   };
 }

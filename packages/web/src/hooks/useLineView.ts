@@ -8,6 +8,7 @@ import { useChoices } from "./useChoices.ts";
 import { useDraft } from "./useDraft.ts";
 import { useHome } from "./useHome.ts";
 import { useLineChoices } from "./useLineChoices.ts";
+import { useLineEdit } from "./useLineEdit.ts";
 import { useMarkSeen } from "./useMarkSeen.ts";
 import { useNarrow } from "./useNarrow.ts";
 import { useOpQuery } from "./useOp.ts";
@@ -33,6 +34,7 @@ export function useLineView(line: Line) {
   const [starting, setStarting] = useState(false);
   const narrow = useNarrow();
   const plan = usePlanActions(line.ref);
+  const edit = useLineEdit(line);
   // Opened with t: straight to Tell.
   const telling = useRoute().params.get("act") === "tell";
   const home = h.home.data;
@@ -55,6 +57,7 @@ export function useLineView(line: Line) {
     setStarting,
     narrow,
     plan,
+    edit,
     telling,
     crew,
     owner: crew?.owner?.name ?? null,

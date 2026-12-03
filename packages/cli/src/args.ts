@@ -35,6 +35,13 @@ export class Args {
     return [];
   }
 
+  /** Whether the --no- form of an option was given; given with the option itself, which one is meant cannot be told. */
+  cleared(name: string, none: string): boolean {
+    const cleared = this.flag(none);
+    if (cleared && this.list(name).length > 0) throw new UsageError(`Pass --${name} or --${none}, not both`);
+    return cleared;
+  }
+
   /** A list, or undefined when the option was not given, so that input objects stay minimal. */
   optionalList(name: string): string[] | undefined {
     const value = this.list(name);

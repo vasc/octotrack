@@ -81,6 +81,7 @@ goes to your only line; on several, say which with --line (or the ref, for relea
   octo plan promote L-7 2a --done-when "..."  a branch grown into its own line
   octo issue create "Measure the grip" --repo PANEL --line L-7 --step 2
   octo line summarize L-7 --headline "<one sentence that stands alone>" --summary-file -
+  octo line update L-7 --title "Speaker enclosure" -r PANEL   rename it, or change its repos
   octo line propose-done L-7 How done when was met
 
 A plan is a tree: the numbered steps are the critical path, what done when needs in order. Work that runs beside it is a
@@ -130,6 +131,7 @@ question: a question is for a choice between options. A title is enough.
   octo task file "Log in to the VPN on the build server" --place "the build server"
   octo task file "Measure the grip" --place "the bench" --outcome "The five numbers the model assumes, in mm" \\
     --field Length --field Holes --field "USB-C grip" --field Flange --field Clearance
+  octo task update PANEL-9 --place "the bench" --outcome "In mm"   change it while it is open
   octo decision ask "Which board?" ... --waits-for PANEL-9     a question the task would settle waits behind it
 
 The task frees the issue you hold. A place is where it is done, when that matters; a new place is added to the list.

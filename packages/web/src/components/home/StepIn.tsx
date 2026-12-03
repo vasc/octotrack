@@ -25,6 +25,8 @@ export interface StepInProps {
   onTable(ref: string, reason: string | null, lookAgainAt: string | null): void;
   /** What was pressed waits with Undo: it says it is on its way, and nothing else is pressed meanwhile. */
   busy?: boolean;
+  /** On the line's own page: opens its title, done when and repos to change, last in the row. */
+  onEdit?: () => void;
 }
 
 /**
@@ -42,6 +44,7 @@ export function StepIn({
   onOwn,
   onTable,
   busy = false,
+  onEdit,
 }: StepInProps) {
   const [mode, setMode] = useState<"table" | "checkout" | null>(null);
   // Which action was pressed, so that it says it is on its way while it waits.
@@ -121,6 +124,7 @@ export function StepIn({
               <Button choice={number("table")} disabled={busy} onClick={() => setMode("table")}>
                 Table it
               </Button>
+              {onEdit === undefined ? null : <Button onClick={onEdit}>Edit</Button>}
             </Actions>
           )
         }

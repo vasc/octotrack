@@ -23,7 +23,7 @@ import { loadGraph } from "../store/graph.ts";
 import { DecisionRow, IssueRow, WatchRow } from "../store/rows.ts";
 import { toWatch } from "../watch/engine.ts";
 import { z } from "zod";
-import { holdsWork } from "../agents/claims.ts";
+import { holdsWork, settleHeldWork } from "../agents/claims.ts";
 import { DEVELOPER } from "../agents/state.ts";
 import { addNotice, onlyLineOf } from "../store/agents.ts";
 import { addToInbox } from "../store/inbox.ts";
@@ -417,6 +417,35 @@ export function withdrawQuestion(ctx: Ctx, ref: string, note: string | undefined
   );
 }
 
+/**
+ * Where a question goes when it is moved: an issue named puts it on that issue's line; a line named keeps the issue it
+ * was about only if that issue is on the line; neither keeps it where it is.
+ */
+function whereTo(
+  ctx: Ctx,
+  current: Decision,
+  input: { line?: string | null | undefined; issue?: string | null | undefined },
+): { line: string | null; issue: string | null } {
+  if (input.issue !== undefined && input.issue !== null) {
+    const issue = requireIssue(ctx, input.issue);
+    const line =
+      input.line === undefined || input.line === null ? input.line : requireLine(ctx, input.line).ref;
+    if (line !== undefined && line !== issue.line) {
+      throw new OctoError(
+        "invalid_input",
+        `${issue.ref} is not on ${line ?? "no line"}`,
+        "Name the issue alone: the question goes to its line.",
+      );
+    }
+    return { line: issue.line, issue: issue.ref };
+  }
+  const line =
+    input.line === undefined ? current.line : input.line === null ? null : requireLine(ctx, input.line).ref;
+  if (input.issue === null) return { line, issue: null };
+  const kept = current.issue === null ? null : requireIssue(ctx, current.issue);
+  return { line, issue: kept !== null && kept.line === line ? kept.ref : null };
+}
+
 export const decisionOps = [
   bind(contracts.decisionAsk, (ctx, input) => {
     const placed = placeQuestion(ctx, input);
@@ -473,8 +502,9 @@ export const decisionOps = [
         `Keep option ${current.chosenOption} among them, or reopen the question first.`,
       );
     }
-    if (current.line !== null && !ctx.developer) {
-      // Refined, it must still stand alone, as it had to when asked.
+    const target = whereTo(ctx, current, input);
+    if (target.line !== null && !ctx.developer) {
+      // Refined, or moved onto a line, it must still stand alone, as it had to when asked there.
       const recommendation =
         input.recommendation === undefined ? current.recommendation : input.recommendation;
       const why = input.why ?? current.recommendationWhy;
@@ -486,7 +516,7 @@ export const decisionOps = [
           ...(recommendation === null ? {} : { recommendation }),
           ...(why === null ? {} : { why }),
         },
-        requireLine(ctx, current.line),
+        requireLine(ctx, target.line),
       );
     }
     const changes = applyPatch(ctx, "decisions", current.ref, current, {
@@ -502,7 +532,15 @@ export const decisionOps = [
       recommendation: input.recommendation,
       recommendationWhy: input.why,
       dueAt: input.dueAt,
+      line: target.line,
+      issue: target.issue,
     });
+    if (changes.line !== undefined) {
+      // On a line nobody works on it waits held; on one somebody does, or on none, it reaches the developer.
+      if (target.line === null)
+        ctx.sql.run("UPDATE decisions SET heldAt = NULL WHERE ref = ?", [current.ref]);
+      else settleHeldWork(ctx, requireLine(ctx, target.line));
+    }
     const updated = requireDecision(ctx, current.ref);
     const fields = Object.keys(changes);
     if (fields.length > 0) {

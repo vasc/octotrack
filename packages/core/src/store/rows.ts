@@ -36,7 +36,7 @@ const StringList = z.array(z.string());
 
 export const ProjectRow = Project;
 export const MilestoneRow = Milestone;
-export const PrRow = PullRequest;
+export const PrRow = PullRequest.extend({ conflictFiles: jsonColumn(StringList) });
 export const StatusUpdateRow = StatusUpdate;
 export const LinkRow = Link;
 export const AgentRow = Agent;

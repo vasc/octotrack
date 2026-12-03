@@ -260,6 +260,11 @@
   cursor: pointer;
 }
 
+/* ButtonLink: a link drawn as a button, never underlined. */
+a.ui-button {
+  text-decoration: none;
+}
+
 /* Plain: a word that acts, on the surface inside a hairline. */
 .ui-button[data-variant="plain"],
 .ui-button[data-variant="icon"] {
@@ -533,6 +538,27 @@
   gap: var(--space-2);
   align-self: center;
   margin-right: calc(-1 * var(--space-4));
+}
+
+/* On a phone, a row's buttons go under its words, in line with its title, so they never squeeze the title thin. */
+@media (max-width: 720px) {
+  .ui-row-head:has(> .ui-row-trailing > .ui-actions) {
+    flex-wrap: wrap;
+  }
+
+  .ui-row-head > .ui-row-trailing:has(> .ui-actions) {
+    box-sizing: border-box;
+    flex-basis: 100%;
+    margin-right: 0;
+  }
+
+  .ui-row-head:has(> .ui-row-lead) > .ui-row-trailing:has(> .ui-actions) {
+    padding-left: calc(var(--lead) + var(--space-5));
+  }
+
+  .ui-row-trailing > .ui-actions {
+    flex: 1;
+  }
 }
 
 /* How far along a plan is: a short segment per step, done ones in the accent, the current one lighter. */
@@ -1950,6 +1976,7 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--ink-3);
+  white-space: nowrap;
   text-decoration: none;
 }
 
@@ -2543,6 +2570,16 @@
 
 .ui-callout[data-tone="warn"] b {
   color: var(--warn);
+}
+
+/* Quiet: a fact about the whole of something that waits on nobody here, such as a queue its agents held. */
+.ui-callout[data-tone="quiet"] {
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+
+.ui-callout[data-tone="quiet"] b {
+  color: var(--ink);
 }
 
 /* A choice made here waiting to take effect, said where it was made, with Undo beside it. */

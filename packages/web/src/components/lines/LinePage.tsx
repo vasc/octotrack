@@ -94,7 +94,7 @@ function LineWhole({ line, drift }: { line: Line; drift: readonly Drift[] }) {
       <LinePlan view={view} doneWhen={line.doneWhen} />
       {shown.data === undefined || shown.data.prs.length === 0 ? null : (
         <Section title="Pull requests" count={shown.data.prs.length}>
-          <LinePrs prs={shown.data.prs} />
+          <LinePrs prs={shown.data.prs} places={shown.data.places} />
         </Section>
       )}
       <OwnerBox

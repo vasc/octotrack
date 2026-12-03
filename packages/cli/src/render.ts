@@ -21,6 +21,9 @@ import type {
   PrCard,
   ProjectCard,
   PullRequest,
+  QueueEntry,
+  QueuePlace,
+  RepoQueue,
   StatusUpdate,
   View,
   PlanBranch,
@@ -28,7 +31,7 @@ import type {
   Watch,
   WatchResult,
 } from "@octotrack/core";
-import { currentStep, planTree } from "@octotrack/core";
+import { currentStep, githubVerdict, ordinal, planTree } from "@octotrack/core";
 
 // Asked of file descriptor 1, not of process.stdout, which in Bun would make the pipe non-blocking. What octo prints
 // arrives whole either way: see write.ts.
@@ -209,7 +212,7 @@ function prLine(card: PrCard): string[] {
     statusColor(pr.state),
     `checks:${statusColor(pr.checks)}`,
     `review:${statusColor(pr.review)}`,
-    (pr.readyAt === null ? "" : `${green("ready to merge")} `) +
+    (pr.stateKind === null ? "" : `${cyan(pr.stateLabel ?? pr.stateKind)} `) +
       pr.title +
       (card.attention.length > 0 ? yellow(` [${card.attention.join(", ")}]`) : ""),
   ];
@@ -219,12 +222,112 @@ export function renderPrs(cards: readonly PrCard[]): string {
   return cards.length === 0 ? dim("No pull requests.") : table(cards.map(prLine));
 }
 
-/** One pull request; one said to be ready to merge says so, by whom and why. */
+/** One pull request, with the state its agent set: its own words, the kind, who said it and its detail. */
 export function renderPr(pr: PullRequest): string {
   const head = `${bold(pr.ref)} ${pr.repo}#${pr.number} ${statusColor(pr.state)}: ${pr.title}`;
-  if (pr.readyAt === null) return head;
-  const why = pr.readyWhy === null ? "" : `: ${pr.readyWhy}`;
-  return `${head}\n  ${green("ready to merge")}, says ${pr.readyBy ?? "someone"}${why}`;
+  if (pr.stateKind === null) return head;
+  const detail = pr.stateDetail === null ? "" : `\n  ${pr.stateDetail.split("\n").join("\n  ")}`;
+  return `${head}\n  ${cyan(pr.stateLabel ?? pr.stateKind)} ${dim(`(${pr.stateKind}), says ${pr.stateBy ?? "someone"}`)}${detail}`;
+}
+
+/** Where a pull request stands in its repo's queue after a write: its place, what is ahead, and what it overlaps. */
+export function renderPlace(place: QueuePlace): string {
+  const lines = [renderPr(place.pr)];
+  if (place.queue !== null && place.place === null) {
+    lines.push(dim(`Not in ${place.queue}'s queue. Queue it: octo queue add ${place.pr.ref}`));
+  } else if (place.queue !== null && place.place !== null) {
+    const ahead = place.ahead.map((entry) => {
+      const who = [entry.line, entry.agent].filter((part) => part !== null).join(", ");
+      return who === "" ? entry.ref : `${entry.ref} (${who})`;
+    });
+    lines.push(
+      `${ordinal(place.place)} of ${place.of} in ${place.queue}'s queue${ahead.length === 0 ? "" : `, after ${ahead.join(", ")}`}`,
+    );
+  }
+  for (const overlap of place.overlaps) {
+    lines.push(yellow(`${place.pr.ref} and ${overlap.with} will conflict in ${overlap.files.join(", ")}`));
+  }
+  // Said ready while GitHub already refuses it: told in this reply, as a later refusal is told by notice (D20).
+  const github = githubVerdict(place.pr);
+  if (place.pr.stateKind === "ready" && github.merges === "no") {
+    lines.push(red(`GitHub won't merge it: ${github.reason ?? ""}`));
+  }
+  return lines.join("\n");
+}
+
+/** What Octotrack sees about a queued pull request, beside the state its agent set. Mergeable carries nothing. */
+function queueFacts(entry: QueueEntry): string[] {
+  const { pr } = entry;
+  const facts: string[] = [];
+  if (entry.github.merges === "no") facts.push(red(`GitHub won't merge it: ${entry.github.reason ?? ""}`));
+  if (entry.github.merges === "unknown" && pr.stateKind === "ready") facts.push(dim("GitHub: not known yet"));
+  if (pr.conflictFiles.length > 0) {
+    const since = pr.conflictSince === null ? "" : ` since ${pr.conflictSince} merged`;
+    facts.push(yellow(`conflicts with main${since}: ${pr.conflictFiles.join(", ")}`));
+  } else if (pr.mergeable === "conflicting") {
+    facts.push(yellow("conflicts with main, GitHub says"));
+  }
+  if (pr.behindBy !== null && pr.behindBy > 0) facts.push(`${pr.behindBy} behind main`);
+  if (pr.checks === "failing" || pr.checks === "pending") facts.push(`checks ${statusColor(pr.checks)}`);
+  for (const overlap of entry.overlaps) {
+    facts.push(yellow(`will conflict with ${overlap.with} in ${overlap.files.join(", ")}`));
+  }
+  if (entry.pushedSince) facts.push("pushed to since its state was set");
+  return facts;
+}
+
+function renderRepoQueue(queue: RepoQueue): string {
+  const head = `${bold(queue.repo)} ${queue.name}${queue.github === null ? "" : dim(` ${queue.github}`)}`;
+  const lines = [`${head} ${dim(`· ${queue.willMerge} ready that GitHub will merge`)}`];
+  if (queue.held !== null)
+    lines.push(yellow(`Held by ${queue.held.by} since ${queue.held.at}: ${queue.held.why}`));
+  if (queue.main.checks === "failing") {
+    const since = queue.main.lastMerged === null ? "" : ` since ${queue.main.lastMerged} merged`;
+    lines.push(red(`main's checks fail${since}`));
+  }
+  const run = queue.afterMergeRun;
+  if (run !== null && run.exitCode !== 0) {
+    const last = run.output.trim().split("\n").at(-1) ?? "";
+    lines.push(
+      red(
+        `The after-merge command failed with ${run.exitCode}${run.pr === null ? "" : ` after ${run.pr}`}: ${last}`,
+      ),
+    );
+  }
+  if (queue.entries.length === 0) lines.push(dim("  Nothing queued."));
+  for (const entry of queue.entries) {
+    const { pr } = entry;
+    const who = [entry.line, entry.agent].filter((part) => part !== null).join(" ");
+    lines.push(
+      `  ${entry.place}. ${bold(pr.ref)} #${pr.number} ${pr.stateLabel === null ? dim("no state") : cyan(pr.stateLabel)}${who === "" ? "" : dim(` ${who}`)}: ${pr.title}`,
+    );
+    const facts = queueFacts(entry);
+    if (facts.length > 0) lines.push(`     ${facts.join(dim(" · "))}`);
+    if (pr.stateDetail !== null) lines.push(dim(`     ${pr.stateDetail.split("\n")[0] ?? ""}`));
+  }
+  if (queue.open.length > 0) {
+    lines.push(
+      dim(`  Not queued: ${queue.open.map((pr) => `${pr.ref} #${pr.number} ${pr.title}`).join("; ")}`),
+    );
+  }
+  if (queue.mergedToday.length > 0) {
+    lines.push(
+      dim(`  Merged in the last day: ${queue.mergedToday.map((pr) => `${pr.ref} #${pr.number}`).join(", ")}`),
+    );
+  }
+  const after = queue.settings.afterMerge;
+  lines.push(
+    dim(
+      `  Merge method ${queue.settings.mergeMethod}${after === null ? "" : `; after a merge, ${after.argv.join(" ")} in ${after.in}`}; conflicts from ${queue.conflictsFrom === "git" ? "the checkout here" : "GitHub, without files"}`,
+    ),
+  );
+  return lines.join("\n");
+}
+
+export function renderQueues(queues: readonly RepoQueue[]): string {
+  return queues.length === 0
+    ? dim("No repo with a GitHub name, so no queue.")
+    : queues.map(renderRepoQueue).join("\n\n");
 }
 
 export function renderIdeas(ideas: readonly Idea[]): string {

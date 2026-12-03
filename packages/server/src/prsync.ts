@@ -32,7 +32,12 @@ export type PrSync = (
  * none names is reported and never fetched, so no caller can have the server run gh for, and write the pull requests
  * of, any repo it likes. One unreachable repo does not stop the others.
  */
-export function createPrSync(tracker: Tracker, fetch: typeof fetchRepoPrs = fetchRepoPrs): PrSync {
+export function createPrSync(
+  tracker: Tracker,
+  fetch: typeof fetchRepoPrs = fetchRepoPrs,
+  /** Told of merges a sync saw, so the merge queue checks the rest against the new main straight away (D20). */
+  onMerged: (repo: string, refs: readonly string[]) => void = () => {},
+): PrSync {
   /** The sync under way, if any, and the one waiting to run after it: waiting syncs share a single run. */
   let running: Promise<unknown> | null = null;
   let waiting: Promise<PrSyncResult> | null = null;
@@ -78,6 +83,14 @@ export function createPrSync(tracker: Tracker, fetch: typeof fetchRepoPrs = fetc
       );
       synced += outcome.synced;
       changed.push(...outcome.changed);
+      // Handed over, not waited for: what follows a merge, such as a deploy, may take minutes.
+      if (outcome.merged.length > 0) {
+        try {
+          onMerged(repo, outcome.merged);
+        } catch (error) {
+          errors.push(`${repo}: after a merge: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
     }
     return { synced, changed, errors };
   };

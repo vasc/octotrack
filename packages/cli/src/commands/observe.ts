@@ -142,6 +142,19 @@ export const observeCommands: Command[] = [
     },
   },
   {
+    path: ["view", "rename"],
+    usage: "<name> <new name>",
+    summary: "Rename a saved filter; its filter stays",
+    ops: [c.viewRename.name],
+    async run({ client, out }, args) {
+      const outcome = await client.call(c.viewRename, {
+        name: args.requirePositional(0, "name"),
+        to: args.requirePositional(1, "new name"),
+      });
+      out.result(outcome, () => `Renamed to ${outcome.data.name}.`);
+    },
+  },
+  {
     path: ["view", "list"],
     summary: "List saved filters",
     ops: [c.viewList.name],

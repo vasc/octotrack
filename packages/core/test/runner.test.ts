@@ -59,6 +59,17 @@ describe("owner search step 3: a session the start command runs", () => {
     ]);
   });
 
+  test("a start goes to a repo the line works in, even when its first open issue is filed elsewhere", () => {
+    const w = world();
+    w.tracker.call(c.projectCreate, { key: "OCT", name: "Octotrack" }, w.dev);
+    const line = w.line("Enclosure");
+    // Filed in a repo the line does not name: its owner is never offered it, so a session there would find nothing.
+    w.tracker.call(c.issueCreate, { project: "OCT", title: "Stray", line: line.ref }, w.dev);
+    w.issue(line.ref, "Wire it");
+    w.later(1);
+    expect(w.tracker.call(c.runnerDue, {}, w.runner).map((start) => start.repo)).toEqual(["PANEL"]);
+  });
+
   test("a start is numbered upward from the repo's name, and the session it runs is that agent", () => {
     const w = world();
     const line = w.line("Enclosure");

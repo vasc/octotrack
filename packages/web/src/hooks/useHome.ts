@@ -8,6 +8,7 @@ import type { z } from "zod";
 import type { Move } from "../components/home/LineHandle.tsx";
 import { useChoices } from "./useChoices.ts";
 import { useOpMutation, useOpQuery } from "./useOp.ts";
+import { useRepos } from "./useRepos.ts";
 
 function sectionOf(home: HomeView, line: Line): readonly Line[] {
   switch (line.state) {
@@ -27,14 +28,7 @@ function sectionOf(home: HomeView, line: Line): readonly Line[] {
 /** The home view and every choice home makes, as the developer. Choices wait a few seconds with Undo. */
 export function useHome() {
   const home = useOpQuery(contracts.homeShow, {});
-  const projects = useOpQuery(contracts.projectList, {});
-  const repos = useMemo(() => (projects.data ?? []).map((card) => card.project.ref), [projects.data]);
-  // A repo by its GitHub name where one is set, else its key, as the boards show it.
-  const repoNames = useMemo(
-    () =>
-      new Map((projects.data ?? []).map((card) => [card.project.ref, card.project.repo ?? card.project.ref])),
-    [projects.data],
-  );
+  const { repos, githubNames: repoNames } = useRepos();
   // Reordering changes only what home shows, is undone by doing it again, and is never on a number key, so it acts at
   // once; every other choice waits with Undo (D13).
   const order = useOpMutation(contracts.lineOrder);

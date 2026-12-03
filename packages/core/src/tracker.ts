@@ -22,6 +22,7 @@ import { planOps } from "./ops/plan.ts";
 import { linkOps } from "./ops/links.ts";
 import { miscOps, seedViews } from "./ops/misc.ts";
 import { prOps } from "./ops/prs.ts";
+import { queueOps } from "./ops/queue.ts";
 import { projectOps } from "./ops/projects.ts";
 import type { Channel, Drift, FeedEvent, Notice } from "./schemas.ts";
 import { takeNotices } from "./store/agents.ts";
@@ -123,6 +124,7 @@ const ALL_OPS: readonly BoundOp[] = [
   ...issueOps,
   ...decisionOps,
   ...prOps,
+  ...queueOps,
   ...ideaOps,
   ...linkOps,
   ...miscOps,

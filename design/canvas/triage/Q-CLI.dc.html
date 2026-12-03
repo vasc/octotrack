@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Merge queue, what an agent sees</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F45C6;text-decoration:none}a:hover{color:#1F2F94}
+.mono{font-family:'JetBrains Mono',monospace;font-size:12px}
+.cap{margin:0;font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#6E7480}
+</style>
+</helmet>
+<div style="position: relative; height: 600px; background: #F2F3F5; color: #14161B; font-family: 'Inter Tight', Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow: hidden">
+<div style="position: absolute; inset: 24px; border-radius: 12px; background: #14161B; box-shadow: 0 24px 48px -24px rgba(20,22,27,0.5); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-bottom: 1px solid #262A33"><span style="width: 11px; height: 11px; border-radius: 6px; background: #3A3F4A"></span><span style="width: 11px; height: 11px; border-radius: 6px; background: #3A3F4A"></span><span style="width: 11px; height: 11px; border-radius: 6px; background: #3A3F4A"></span><span class="mono" style="margin-left: 10px; color: #7C8494">wren, owl and fox</span></div>
+<div style="padding: 18px 22px; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6">
+<div style="white-space: pre; color: #C9CED8"><span style="color:#7C8494">$</span> <span style="color:#FFFFFF">octo queue add PR-93 "merge-tree in the checkout; tests fake git"</span></div>
+<div style="white-space: pre; color: #C9CED8">PR-93 is 4th in OCT's queue. State: Queued (waiting).</div>
+<div style="white-space: pre; color: #C9CED8">  ahead: PR-90 owl Fixing conflict · PR-88 fox Ready to merge · PR-91 fox Ready to merge</div>
+<div style="white-space: pre; color: #F2C46D">  seen: PR-90 also changes packages/core/src/store.ts</div>
+<div style="height: 10px"></div>
+<div style="white-space: pre; color: #C9CED8"><span style="color:#7C8494">$</span> <span style="color:#FFFFFF">octo queue move PR-93 --after PR-90 "both change store.ts"</span></div>
+<div style="white-space: pre; color: #C9CED8"><span style="color:#7C8494">$</span> <span style="color:#FFFFFF">octo pr state PR-93 waiting "Waiting for PR-90"</span></div>
+<div style="white-space: pre; color: #C9CED8">PR-93 waits after PR-90: Waiting for PR-90. owl is told, with your reason.</div>
+<div style="height: 10px"></div>
+<div style="white-space: pre; color: #C9CED8"><span style="color:#7C8494">$</span> <span style="color:#FFFFFF">octo queue OCT</span></div>
+<div style="white-space: pre; color: #FFFFFF">OCT · acme/octotrack · 5 in the queue · 2 ready, 1 GitHub will merge</div>
+<div style="white-space: pre; color: #C9CED8">  1  PR-90  Fixing conflict     owl   seen: conflicts since PR-86 · store.ts</div>
+<div style="white-space: pre; color: #9DB0FF">  2  PR-88  Ready to merge      fox   seen: checks 5/5, up to date</div>
+<div style="white-space: pre; color: #F2C46D">  3  PR-91  Ready to merge      fox   GitHub won't merge: behind main, rule requires up to date</div>
+<div style="white-space: pre; color: #C9CED8">  4  PR-93  Waiting for PR-90   wren  seen: overlaps PR-90 in store.ts</div>
+<div style="white-space: pre; color: #C9CED8">  5  PR-94  Checks running      lark  seen: checks 3/5</div>
+<div style="height: 10px"></div>
+<div style="white-space: pre; color: #5C6474">── earlier, in owl's terminal ───────────────────────────────────────────</div>
+<div style="white-space: pre; color: #C9CED8"><span style="color:#7C8494">$</span> <span style="color:#FFFFFF">octo next</span></div>
+<div style="white-space: pre; color: #F2C46D">! Seen: PR-90 conflicts with main since PR-86 merged: packages/core/src/store.ts</div>
+<div style="white-space: pre; color: #C9CED8">  Its state is still yours: Ready to merge, set 11:02.</div>
+<div style="white-space: pre; color: #C9CED8"><span style="color:#7C8494">$</span> <span style="color:#FFFFFF">octo pr state PR-90 working "Fixing conflict" "merging main in; the rank columns moved"</span></div>
+<div style="white-space: pre; color: #C9CED8">PR-90: Fixing conflict. 1st in OCT's queue.</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

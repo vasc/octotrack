@@ -3,6 +3,7 @@ import type { EntityDetail, Issue } from "@octotrack/core/schemas";
 import { Fragment } from "react";
 import { useBackTo } from "../../hooks/useBackTo.ts";
 import { useHome } from "../../hooks/useHome.ts";
+import { useIssueEdit } from "../../hooks/useIssueEdit.ts";
 import { useIssueTell } from "../../hooks/useIssueTell.ts";
 import { useOpQuery } from "../../hooks/useOp.ts";
 import { capitalized, humanize } from "../../lib/format.ts";
@@ -11,6 +12,7 @@ import { closeEntity, openEntity } from "../../lib/router.ts";
 import { howClosed, isTask } from "../../lib/tasks.ts";
 import { TaskClosed } from "../home/TaskClosed.tsx";
 import { TaskItem } from "../home/TaskItem.tsx";
+import { Button } from "../ui/Button.tsx";
 import { Facts } from "../ui/Facts.tsx";
 import { StaleNote } from "../ui/Loaded.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
@@ -20,6 +22,7 @@ import { Stack } from "../ui/Pairs.tsx";
 import { Panel } from "../ui/Panel.tsx";
 import { RefLink, TextLink } from "../ui/RefLink.tsx";
 import { EventList } from "./EventList.tsx";
+import { IssueEditSheet } from "./IssueEditSheet.tsx";
 import { OpenDrift } from "./OpenDrift.tsx";
 import { PullRequestBox } from "./PullRequestBox.tsx";
 import { TaskFrees } from "./TaskFrees.tsx";
@@ -28,7 +31,8 @@ import { Icon } from "../ui/Icon.tsx";
 
 /**
  * A task or an issue opened in place, as Panels.dc.html draws it. A task: what it is, what to send back, and what it frees.
- * An issue: what it is, its pull requests with their checks, what happened lately, and Tell whoever holds it.
+ * An issue: what it is, its pull requests with their checks, what happened lately, and Tell whoever holds it. Edit, by
+ * its title, opens its words, and a task's place and what to send back, to change.
  */
 export function IssuePanel({
   issue,
@@ -51,6 +55,7 @@ export function IssuePanel({
   const back = useBackTo();
   const prs = useOpQuery(contracts.prList, { query: `linked:${issue.ref} kind:pr` });
   const tell = useIssueTell(issue);
+  const edit = useIssueEdit(issue);
   const line = issue.line === null ? null : h.lineOf(issue.line);
   const task = isTask(issue);
   const open = issue.status !== "done" && issue.status !== "cancelled";
@@ -85,9 +90,23 @@ export function IssuePanel({
         </nav>
       }
       {...(task ? {} : { title: issue.title })}
+      head={
+        <Button variant="quiet" onClick={edit.open} aria-label={`Edit ${issue.ref}`}>
+          Edit
+        </Button>
+      }
       onClose={closeEntity}
       back={back}
     >
+      {edit.editing ? (
+        <IssueEditSheet
+          issue={issue}
+          busy={edit.busy}
+          failed={edit.failed}
+          onSave={edit.save}
+          onCancel={edit.close}
+        />
+      ) : null}
       {stale === null ? null : <StaleNote at={staleAt} what={issue.ref} onRetry={onRetry} />}
       {task ? (
         open ? (

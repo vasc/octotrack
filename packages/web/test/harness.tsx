@@ -1,7 +1,7 @@
 import { mock } from "bun:test";
 import { contracts, type Contract } from "@octotrack/core/contracts";
 import { Hub, Tracker } from "@octotrack/core";
-import { createApp, openSqlite } from "@octotrack/server";
+import { createApp, type MergeResult, openSqlite, type PrSync } from "@octotrack/server";
 import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { fireEvent, type RenderResult, render } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -49,7 +49,18 @@ export interface TestServer {
 }
 
 /** The real server app with an in-memory database, answering the dashboard's fetches directly. */
-export function startTestServer(options: { live?: boolean; pushKey?: string } = {}): TestServer {
+export function startTestServer(
+  options: {
+    live?: boolean;
+    pushKey?: string;
+    /** The server's Merge button, standing in for gh. */
+    mergePr?: (ref: string) => Promise<MergeResult>;
+    /** The server's sync with GitHub, standing in for gh. */
+    syncPrs?: PrSync;
+    /** Refuses an operation with these words, as the tracker would, when it names one; else it runs. */
+    refuse?: (op: string) => string | null;
+  } = {},
+): TestServer {
   // Real time, plus however far a test moved it on, so that Undo windows still run out on their own.
   let offset = 0;
   const tracker = new Tracker(openSqlite(":memory:"), () => new Date(Date.now() + offset).toISOString());
@@ -57,6 +68,8 @@ export function startTestServer(options: { live?: boolean; pushKey?: string } = 
     tracker,
     hub: new Hub(tracker),
     ...(options.pushKey === undefined ? {} : { pushKey: options.pushKey }),
+    ...(options.mergePr === undefined ? {} : { mergePr: options.mergePr }),
+    ...(options.syncPrs === undefined ? {} : { syncPrs: options.syncPrs }),
   });
   if (options.live === true) {
     // Wires the real change notifications to the page, so that a test can prove what really reaches it.
@@ -76,6 +89,13 @@ export function startTestServer(options: { live?: boolean; pushKey?: string } = 
     const url = new URL(String(input), "http://127.0.0.1:4747");
     const opName = /^\/api\/ops\/(.+)$/.exec(url.pathname)?.[1];
     if (opName !== undefined) calls.push(opName);
+    const refused = opName === undefined ? null : (options.refuse?.(opName) ?? null);
+    if (refused !== null) {
+      return Response.json(
+        { ok: false, error: { code: "conflict", message: refused, hint: null } },
+        { status: 409 },
+      );
+    }
     return app.request(url.toString(), init);
   };
   Object.assign(globalThis, { fetch: answer, EventSource: FakeEventSource });

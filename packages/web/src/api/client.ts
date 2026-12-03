@@ -1,6 +1,6 @@
 import { type Contract, contracts, type ErrorBody, OpEnvelope } from "@octotrack/core/contracts";
 import type { Bootstrap } from "@octotrack/core/schemas";
-import type { z } from "zod";
+import { z } from "zod";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -37,11 +37,25 @@ export async function fetchBootstrap(): Promise<Bootstrap> {
   return contracts.dashboardBootstrap.output.parse(unwrap(await response.json()));
 }
 
-export async function syncGithub(): Promise<void> {
+/** Has the server sync these repos from GitHub now, or every repo with a GitHub name. */
+export async function syncGithub(repos: readonly string[] = []): Promise<void> {
   const response = await fetch("/api/github/sync", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: "{}",
+    headers: { "content-type": "application/json", "x-octo-channel": "dashboard" },
+    body: JSON.stringify({ repos }),
   });
   unwrap(await response.json());
+}
+
+export const MergeResult = z.object({ ref: z.string(), merged: z.boolean(), message: z.string() });
+export type MergeResult = z.infer<typeof MergeResult>;
+
+/** The Merge button: the server merges through gh with the repo's method, then records what GitHub says. */
+export async function mergePr(ref: string): Promise<MergeResult> {
+  const response = await fetch("/api/github/merge", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-octo-channel": "dashboard" },
+    body: JSON.stringify({ ref }),
+  });
+  return MergeResult.parse(unwrap(await response.json()));
 }

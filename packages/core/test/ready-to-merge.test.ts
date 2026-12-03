@@ -45,10 +45,11 @@ describe("a pull request ready to merge", () => {
       ref: "acme/homepanel#15",
       why: "Printed and fits; checks pass.",
     });
-    expect(ready.ref).toBe(second.ref);
-    expect(ready.readyBy).toBe("agent-a");
-    expect(ready.readyWhy).toBe("Printed and fits; checks pass.");
-    expect(ready.readySha).toBe("sha15");
+    expect(ready.pr.ref).toBe(second.ref);
+    expect(ready.pr.stateKind).toBe("ready");
+    expect(ready.pr.stateBy).toBe("agent-a");
+    expect(ready.pr.stateDetail).toBe("Printed and fits; checks pass.");
+    expect(ready.pr.stateSha).toBe("sha15");
     const shown = h.developer(c.lineShow, { ref: line.ref });
     // Only those still open, the ready one first, then the open ones, then the drafts; merged ones are history.
     expect(shown.prs.map((pr) => pr.number)).toEqual([15, 14, 16]);
@@ -62,8 +63,8 @@ describe("a pull request ready to merge", () => {
     const { h, line, second } = lineWithPrs();
     h.call(c.prReadyToMerge, { ref: second.ref });
     const back = h.call(c.prReadyToMerge, { ref: second.ref, ready: false });
-    expect(back.readyAt).toBeNull();
-    expect(back.readyBy).toBeNull();
+    expect(back.pr.stateKind).toBeNull();
+    expect(back.pr.stateBy).toBeNull();
     expect(h.developer(c.lineShow, { ref: line.ref }).prs.map((pr) => pr.number)).toEqual([14, 15, 16]);
   });
 
@@ -72,11 +73,11 @@ describe("a pull request ready to merge", () => {
     const first = h.call(c.prReadyToMerge, { ref: second.ref, why: "Checks pass." });
     h.setNow("2026-11-07T13:00:00.000Z");
     const again = h.call(c.prReadyToMerge, { ref: second.ref, why: "Checks pass; tried on the panel." });
-    expect(again.readyAt).toBe(first.readyAt);
-    expect(again.readyWhy).toBe("Checks pass; tried on the panel.");
-    expect(again.version).toBeGreaterThan(first.version);
+    expect(again.pr.stateAt).toBe(first.pr.stateAt);
+    expect(again.pr.stateDetail).toBe("Checks pass; tried on the panel.");
+    expect(again.pr.version).toBeGreaterThan(first.pr.version);
     const same = h.call(c.prReadyToMerge, { ref: second.ref, why: "Checks pass; tried on the panel." });
-    expect(same.version).toBe(again.version);
+    expect(same.pr.version).toBe(again.pr.version);
     h.call(c.prReadyToMerge, { ref: second.ref, ready: false });
     h.call(c.prReadyToMerge, { ref: second.ref, ready: false });
     const types = h
@@ -96,8 +97,8 @@ describe("a pull request ready to merge", () => {
       state: "open",
       headSha: "sha15b",
     });
-    expect(pushed.readyAt).not.toBeNull();
-    expect(pushed.readySha).toBe("sha15");
+    expect(pushed.stateKind).toBe("ready");
+    expect(pushed.stateSha).toBe("sha15");
     expect(pushed.headSha).toBe("sha15b");
   });
 });

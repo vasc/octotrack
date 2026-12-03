@@ -92,15 +92,17 @@ export const planCommands: Command[] = [
   },
   {
     path: ["plan", "edit-branch"],
-    usage: "<LINE> <branch> [--title <title>] [--holds-up <step>|none] [<step>...]",
+    usage: "<LINE> <branch> [--from <step>] [--title <title>] [--holds-up <step>|none] [<step>...]",
     summary:
-      "Change a branch: its title, what it holds up, or its steps (a step whose title stays keeps its issues)",
+      "Change a branch: the step it forks from, its title, what it holds up, or its steps (a step whose title stays keeps its issues)",
     options: {
+      from: { ...STRING, description: "The step it forks from now, by address" },
       title: { ...STRING, description: "Its new title" },
       "holds-up": { ...STRING, description: "The later step that waits for it, or none" },
     },
     examples: [
       "octo plan edit-branch L-2 2a --holds-up none",
+      "octo plan edit-branch L-2 2a --from 3",
       'octo plan edit-branch L-2 2a "Pick" "Order" "Test"',
     ],
     ops: [c.planBranchUpdate.name],
@@ -111,6 +113,7 @@ export const planCommands: Command[] = [
         compact({
           line: args.requirePositional(0, "LINE"),
           branch: args.requirePositional(1, "branch"),
+          from: args.str("from"),
           title: args.str("title"),
           holdsUp: holdsUp(args.str("holds-up")),
           steps: steps.length === 0 ? undefined : steps,

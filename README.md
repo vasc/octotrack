@@ -375,15 +375,15 @@ D-5 - None of the options, doing this instead
 
 ## Configuration
 
-| Variable               | Default                  | Meaning                                                                                                 |
-| ---------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `OCTO_AGENT`           | unset                    | Who is acting, as `--agent` says. With none, a write is refused unless one agent works in this checkout |
-| `OCTO_URL`             | `http://127.0.0.1:4747`  | The server. Loopback URLs start it on demand                                                            |
-| `OCTO_HOME`            | `~/.octotrack`           | Where the database, the server log, the installed binary and the `~/.octotrack` files above live        |
-| `OCTO_PR_SYNC_SECONDS` | `120`                    | How often the server pulls PR status with `gh`. 0 disables it                                           |
-| `OCTO_GH_TIMEOUT_MS`   | `30000`                  | How long pull request sync gives each `gh` call                                                         |
-| `OCTO_DEVELOPER`       | unset                    | `1` makes an interactive terminal with no agent name the developer, as `--me` does                      |
-| `OCTO_PUSH_CONTACT`    | an address naming no one | Who push services may contact about the notifications this server sends                                 |
+| Variable               | Default                  | Meaning                                                                                                        |
+| ---------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `OCTO_AGENT`           | unset                    | Who is acting, as `--agent` says. With none, a write is refused unless one agent works in this checkout        |
+| `OCTO_URL`             | `http://127.0.0.1:4747`  | The server. Loopback URLs start it on demand                                                                   |
+| `OCTO_HOME`            | `~/.octotrack`           | Where the database, the server log, the installed binary and the `~/.octotrack` files above live               |
+| `OCTO_PR_SYNC_SECONDS` | `120`                    | How often the server pulls PR status with `gh`. 0 disables it, and the 20 s poll of pull requests marked ready |
+| `OCTO_GH_TIMEOUT_MS`   | `30000`                  | How long pull request sync gives each `gh` call                                                                |
+| `OCTO_DEVELOPER`       | unset                    | `1` makes an interactive terminal with no agent name the developer, as `--me` does                             |
+| `OCTO_PUSH_CONTACT`    | an address naming no one | Who push services may contact about the notifications this server sends                                        |
 
 ## Development
 

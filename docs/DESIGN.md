@@ -368,7 +368,7 @@ Decisions made from that:
   merge (`pr.ready_to_merge`, `octo pr ready <PR> [why]`, `--not` takes it back), recording who, when, why and the commit
   it was at. A line lists its pull requests still open, those said ready first, then open, then drafts: under a working
   line's page and as Pull requests in its peek, right after For you. A push after it was said ready shows as "pushed
-  to since"; nothing takes the mark away on its own. A pull request to merge needs no task: said ready, it is in front of the developer already. An agent marks ready
+  to since"; nothing takes the mark away on its own. A pull request to merge needs no task: said ready, it is in front of the developer already, in its repo's merge queue (D20), where ready is now one of the states an agent sets. An agent marks ready
   through the usual patch, so saying it again keeps when it was first said, and nothing is logged unless something
   changed. The runner never closes a pull request said ready when its line ends: it waits to be merged. _Why:_ the
   developer: "when a line has prs it should show the list of prs prominently, especially the ones ready to merge, ready
@@ -931,9 +931,8 @@ Everything below is a design decision made from that, with its reasoning.
   not having auto growing input box", and pull request status has to be visible without leaving the line. Checks are
   agents' to fix, never the developer's: a failing check counts as work on the line, so some agent takes it.
 - **The developer orders, answers, does, tells, stops and accepts.** Everything else belongs to the agents: issues,
-  plans, pull requests, scoping, and keeping each line's summary true. An agent merges the pull requests for the issues
-  it holds once their checks pass and it judges the issue done, and asks a question when it wants the developer's eyes
-  first, so no pull request waits on the developer unseen. Agents is a roster (name, repo, line and role, last command,
+  plans, pull requests, scoping, and keeping each line's summary true. Agents no longer merge (D20 reverses this): an
+  agent says its pull request is ready, and it waits in its repo's merge queue, which the developer merges from. Agents is a roster (name, repo, line and role, last command,
   wake address, what it is doing) whose only actions are Stop, Lift on a stopped agent and Release on a quiet one: what
   needs the developer is on Lines. A line's page offers Stop on its owner and I'll own it, beside the owner.
 - **Agents, claims and the owner search are stated in commands, once.** Octotrack sees only commands, watch polls and
@@ -1194,10 +1193,11 @@ What it changed in what was built before:
   milestones become plan steps; ideas become proposed lines; status updates (U-) become summaries with headlines. Added,
   each a contract with a CLI command in the same words, as D1 requires: for the developer, `line add`, `line order`,
   `line start`, `line retry` (with `--anyway` past the cap), `line queue` (to up next), `line table`, `line done`,
-  `line drop`, `line fold`, `line reject` (not a line), `line not-yet`, `line own`, `line hand`, `done-when accept` and
-  `done-when reject`, `agent stop` and `agent lift`, `tell`, `task done` and `task cant`, `question later`,
+  `line drop`, `line fold`, `line reject` (not a line), `line not-yet`, `line own`, `line hand`, `line update`, `done-when accept` and
+  `done-when reject`, `agent stop` and `agent lift`, `tell`, `task done`, `task cant` and `task update`, `question later`,
   `question not-urgent` and `question change`, `at` (I'm at; with no place it leaves), `draft save`, `choice undo`,
-  `line accept-recommended`, `seen`, `place add` and `place remove`, `repo checkout`, `push seen` and `push unsubscribe`
+  `line accept-recommended`, `seen`, `place add`, `place remove`, `place rename` and `place move`, `view rename`,
+  `repo checkout`, `push seen` and `push unsubscribe`
   (Buzz this device subscribes from the dashboard); for agents, `agent register`, `line take` and `line release`,
   `line propose` (with `--urgent` and a reason, for something broken on a line no agent may work on) and
   `line propose-done`, `question resolve` and `question record` for what the developer told them, `done-when set`, `task file` (naming the issue it frees),
@@ -1420,7 +1420,7 @@ and passkeys; then the native app on the same server and flows, the server treat
   recipes (Tailscale Serve, Cloudflare Tunnel, Caddy).
 - **Superseded drafts:** pairing every browser with a code, and trusting Tailscale's identity headers.
 
-## D20. Proposed, not built: a merge queue per repo
+## D20. A merge queue per repo
 
 **What the developer asked for**, in their words: "a bit smaller and important is to create a pr merge queue", "prs need
 to be bigger part of the tracker", and
@@ -1444,9 +1444,9 @@ On the first drafts:
   surfaces gh will not allow merging when that happens".
 
 This matches D14's "ready to merge is a decision the agent does". Everything else below is my design, with its reasons.
-Nothing is built.
+The developer then said "Build it"; it is built as described, with what the build decided under Built, at the end.
 
-**The problem today.** Pull requests said ready sit in each line's list (D14), with no order across a repo. Several land
+**The problem it solves.** Pull requests said ready sat in each line's list (D14), with no order across a repo. Several land
 at once, so after one merges the next is out of date or conflicting. That shows only as a `pr-conflicting` drift item,
 to whoever reads drift, at the next sync, up to two minutes later (D11). An agent can say ready or not ready, and nothing
 in between. Merging also leaks into the general work list: this tracker holds lines whose whole job is "lands on main"
@@ -1603,6 +1603,112 @@ Octotrack notices the merge straight away, checks the rest against the new main,
   stays, with its age shown.
 - **The `pr-conflicting` drift rule gives way to the conflict fact,** which goes to the pull request's agent rather than
   to whoever reads drift.
+
+### Built
+
+What the build decided beyond the design above, each mine, with its reason:
+
+- **Ready is one of the states.** The old ready columns became the state (kind ready, "Ready to merge"), and migration 29
+  moved every pull request said ready into its repo's queue in the order it was said. `octo pr ready` is the short form;
+  `--not` takes the state back and leaves the queue. _Why:_ two records of readiness would disagree.
+- **`merged today` is the last 24 hours.** The server does not know where the developer's day starts, and a day's window
+  that moves with the clock never empties the list at midnight while they are looking at it.
+- **Only the developer can press Merge.** `/api/github/merge` answers the dashboard and a caller that says it is the
+  developer; an agent is refused with "Say it is ready instead: octo pr ready <PR> [why]". _Why:_ the developer's "I do
+  the merging not the agent"; this is not a permission boundary between agents, who still order the queue freely.
+- **An agent that says ready a pull request GitHub already refuses hears it in the reply**, as one that GitHub starts
+  refusing later hears it by notice; the entry's agent, if another, is told too, and a new reason is told again.
+- **"Was told" is read from what was told.** Each telling is recorded with what it was about (a refusal and its reason,
+  main failing), and the page says who heard it: an agent, the inbox of a line nobody has taken, or "No agent has been
+  told." _Why:_ inferring it from who would be told said "fox was told" when nobody had been.
+- **What the server owes a queue is kept in the database:** the follow-up of the last merge (conflict check, after-merge
+  command, main watch) and a conflict check asked for by a queue add, a push or a merge. The 20-second poll starts
+  whatever is owed, and the server checks every repo once when it starts. _Why:_ a merge an agent reports first
+  (`pr upsert --state merged`) leaves the open pull requests sync fetches, so GitHub never confirms it to the server, and
+  a restart would forget anything held only in memory. A check's answer names the ask it answers, a token rather than a
+  time, so a check started before a push never clears the push's ask.
+- **The Merge button answers once GitHub has merged.** The follow-up, a deploy perhaps, runs on its own after it, one
+  repo's work at a time, so neither the button nor syncs nor the poll wait up to 15 minutes. A failure reading the merge
+  back still answers "merged", since it was.
+- **A git that cannot check falls back to GitHub's flag, and says so.** git older than 2.38, a checkout offline or main
+  not fetched: the facts git found before are dropped without telling anyone a conflict went away, the queue says
+  conflicts come from GitHub, and the pull requests GitHub flags are told; an open pull request's flag is told whether
+  it is queued or not, as the git check tells every open one.
+- **Facts told as they change:** an entry's checks starting to fail, falling further behind main (catching up is the
+  agent's own doing), new or settled conflicts, in one message per pull request. An overlap names which entry is ahead
+  and the move that swaps them.
+- **The 20-second poll obeys `OCTO_PR_SYNC_SECONDS=0`,** which demos and tests set so the server never calls gh on a
+  schedule. Main's checks are watched for 45 minutes after a merge, then left until the next one; the after-merge
+  command has 15 minutes and its last 16 KB of output are kept.
+- **Coming back syncs from the Pull requests page,** for the GitHub repos it shows, at most once in five seconds.
+  _Why:_ that page is where Open in GitHub sends the developer away from; syncing from every page would ask gh about
+  every repo each time the window is focused.
+- **An entry is the one Row every list uses.** The drawing puts the state and "L-7 · owl" at the right; built, they sit
+  on the quiet line under the title, as every other row's kind and facts do, and Merge and Open in GitHub are at its
+  end. _Why:_ one shape for every list (design/README.md); the words and order are the drawing's.
+- **A held queue is a quiet callout,** a new tone of the Callout primitive (ink on the raised ground), since a hold waits
+  on nobody here and the attention colour is for what needs the developer.
+- **`octo pr upsert --merge-state`** reports GitHub's merge state by hand, for repos without gh and for tests.
+
+## D21. Anything written can be changed
+
+**What the developer asked for**, in their words: "There's no way to change a line tittle, in general everything should
+be updateable".
+
+**The problem it solves.** A line's title and repos had no operation to change them at all, a task's place, what to send
+back and its named outcomes none either, and a place could not be renamed. The dashboard could change none of a line's
+own words (title, done when, repos) nor any issue's or task's, so a typo in a title stayed for the life of the line.
+
+**What was built**, each decision mine, with its reason:
+
+- **`line.update` changes a line's title and its repos**, from the CLI (`octo line update`) and from Edit on the line's
+  page. Its done when keeps its own operation, since an agent's change to a line already placed is a proposal the
+  developer accepts (D14); the dashboard's Edit sends both, the developer's done when taking effect at once. _Why:_ one
+  rule per field, and no second way to set a done when around the proposal.
+- **Anyone may rename a line or change its repos,** like every other operation on the work (no permissions over the
+  work); the log keeps who did it and the old value. Only a line agents are working on must keep a repo; any other may
+  name none and becomes the developer's own if it starts with none, as a proposal naming none already did. _Why:_ the
+  first rule refused renaming a proposal that never had a repo.
+- **A repo with open work on the line cannot be taken off it** until that work is finished, closed or moved to another
+  line; the refusal names the issues. The developer's own tasks hold no repo. _Why:_ the owner is offered only issues
+  in the line's repos, so work left in a dropped repo would sit there unseen. For the same reason the runner starts a
+  line's owner only in one of the line's repos, even when an issue on it was filed elsewhere.
+- **`line.update` also changes a proposal's recommendation, its why and its urgency** while it is proposed, and refuses
+  them once it is placed. _Why:_ an agent that learns more should not have to withdraw and propose again; placed, the
+  line is in the developer's order and a recommendation no longer means anything.
+- **`task.update` changes an open task:** title, details, place (a new one joins the list, as when filing; none takes it
+  away), what to send back, and its named outcomes. _Why separate from `issue.update`:_ place and what to send back mean
+  something only on a task, and only while it is open; a closed one is history.
+- **`place.rename`** renames a place; its open tasks move with it, each as a change of its own in the log with a new
+  version, so watches see them; closed ones keep the name they were done at. Where the developer said they are moves
+  with it, so I'm at keeps showing that place's tasks. A name another place has is refused; the same name in other
+  letters is a rename. **`place.move`** puts a place after another, or first, since the list is in an order.
+- **Questions move between lines and issues** with `decision.update --line/--issue`: an issue named takes the question
+  to that issue's line; a line named keeps the issue only if it is on that line. On a line nobody works on, it waits
+  held, as one asked there would. **A plan branch can fork from another step** (`plan edit-branch --from`), keeping
+  what it holds up when that still comes later in its new sequence, and never forking from its own steps.
+  **A saved view can be renamed** (`view rename`).
+- **Saying a value and its `--no-` form together is refused** on every command, and a change of nothing is refused
+  on `line update` and `task update` alike, rather than one side silently winning.
+- **The edit sheets measure what changed from the moment they opened,** not from the line or issue as it is when Save
+  is pressed. _Why:_ the page refreshes as agents work, and comparing to the fresh copy sent back the stale values of
+  every field nobody touched, undoing an agent's change. A line page is keyed by its ref, so going to another line never
+  carries an open sheet over to it. A place typed in other letters is no change, as the tracker finds it by name in any
+  case.
+- **Edit is a button among the line's moves, and with an issue's title in its panel,** not under More. _Why:_ the
+  developer could not find a way to rename; Edit is the one word for it.
+- **The log is not editable:** events, notes and status updates are what happened, so they stay as written. Questions
+  were already editable (`decision.update`), as were repos (`project.update`), plans and branches.
+- **The dashboard's line Edit is two calls, title and repos then done when,** not one atomic batch; the sheet stays open
+  if either fails and says which part saved ("The title saved; done when not saved: …"), so a half-saved edit is seen
+  and saved again. _Why:_ the dashboard has no batch call, and both are idempotent, so saving again is safe.
+- **What stays as written, and why:** the log (events, notes, status updates) is what happened. An issue's repo is part
+  of its ref (`OCT-12`), which agents, branches and pull requests quote; moving one is filing it again in the other
+  repo, until a move that keeps the old ref as an alias is agreed. A watch is an agent's own subscription, cancelled and
+  made again with `--since` rather than renamed.
+- **Not built yet on the dashboard, though the CLI can do it:** a tabled line's reason and date, a question's words or
+  line, a repo's name, the places list, an issue's status, priority, labels, line and step, and a line's headline and
+  summary. Each is a new piece of the dashboard, so it is designed and agreed first.
 
 ## Data model
 

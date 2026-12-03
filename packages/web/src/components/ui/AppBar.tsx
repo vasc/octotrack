@@ -22,6 +22,7 @@ export function BarLink({
   brand = false,
   count,
   label,
+  short,
   onGo,
   children,
 }: {
@@ -32,6 +33,8 @@ export function BarLink({
   count?: number | undefined;
   /** Its name for a screen reader, when the count needs saying in words. */
   label?: string | undefined;
+  /** A shorter name on a phone, where the bar has no room for the whole one: PRs for Pull requests. */
+  short?: string | undefined;
   onGo(href: string): void;
   children: ReactNode;
 }) {
@@ -53,8 +56,13 @@ export function BarLink({
           <Icon name="mark" />
           <span className="ui-bar-brand-name">{children}</span>
         </>
-      ) : (
+      ) : short === undefined ? (
         children
+      ) : (
+        <>
+          <Only on="wide">{children}</Only>
+          <Only on="phone">{short}</Only>
+        </>
       )}
       {count === undefined || count === 0 ? null : <span className="ui-bar-count">{count}</span>}
     </a>

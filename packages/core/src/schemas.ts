@@ -38,6 +38,32 @@ export type PrReview = z.infer<typeof PrReview>;
 export const PrMergeable = z.enum(["unknown", "clean", "conflicting"]);
 export type PrMergeable = z.infer<typeof PrMergeable>;
 
+/**
+ * GitHub's own answer to whether it will merge a pull request now (`mergeStateStatus`): branch rules, required reviews
+ * and required checks live there, so only its answer is right (D20).
+ */
+export const GithubMergeState = z.enum([
+  "unknown",
+  "clean",
+  "unstable",
+  "has_hooks",
+  "behind",
+  "blocked",
+  "dirty",
+  "draft",
+]);
+export type GithubMergeState = z.infer<typeof GithubMergeState>;
+
+/**
+ * What kind of state an agent says its pull request is in. Octotrack reads only this, to know which entries go to the
+ * developer; the agent's own words say the rest (D20).
+ */
+export const PrStateKind = z.enum(["ready", "working", "waiting", "blocked"]);
+export type PrStateKind = z.infer<typeof PrStateKind>;
+
+export const MergeMethod = z.enum(["merge", "squash", "rebase"]);
+export type MergeMethod = z.infer<typeof MergeMethod>;
+
 export const IdeaStatus = z.enum(["captured", "exploring", "planned", "promoted", "rejected"]);
 export type IdeaStatus = z.infer<typeof IdeaStatus>;
 
@@ -335,16 +361,34 @@ export const PullRequest = z.object({
   deletions: z.number().int(),
   mergedAt: z.string().nullable(),
   closedAt: z.string().nullable(),
+  /** The merge commit, once merged. */
+  mergeSha: z.string().nullable(),
+  /** GitHub's own word on whether it will merge it now. */
+  mergeState: GithubMergeState,
   /**
-   * Who said it is ready to merge, and when: an agent's judgment, since ready means different things for different
-   * people and repos. Null until one says so, and again once it is taken back.
+   * The state its agent says it is in, by its own judgment: a kind, its own short words, and detail. Octotrack never
+   * changes it (D20). Null until an agent sets one, and again once it is taken back.
    */
-  readyBy: z.string().nullable(),
-  readyAt: z.string().nullable(),
-  /** Why it is ready, in the words of whoever said so. */
-  readyWhy: z.string().nullable(),
-  /** The commit it was at when it was said to be ready: a push after that shows. */
-  readySha: z.string().nullable(),
+  stateKind: PrStateKind.nullable(),
+  stateLabel: z.string().nullable(),
+  stateDetail: z.string().nullable(),
+  stateBy: z.string().nullable(),
+  /** When the state took its kind: said again with the same kind, it keeps this. */
+  stateAt: z.string().nullable(),
+  /** The commit it was at when the state was set: a push after that shows. */
+  stateSha: z.string().nullable(),
+  /** In its repo's merge queue since, or null. */
+  queuedAt: z.string().nullable(),
+  /** The agent that queued it, which hears what happens to it; null when the developer queued it. */
+  queuedBy: z.string().nullable(),
+  /** Its order in the queue: lower goes first. */
+  queueRank: z.number().nullable(),
+  /** Files it conflicts with main in, as the server last found them; empty when none, or not known. */
+  conflictFiles: z.array(z.string()),
+  /** The pull request whose merge brought the conflict, when known. */
+  conflictSince: z.string().nullable(),
+  /** Commits main has that it does not, as the server last counted; null when not known. */
+  behindBy: z.number().int().nullable(),
   version: z.number().int(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -566,6 +610,7 @@ export const NoticeKind = z.enum([
   "not_yet",
   "release_asked",
   "wake_deadline",
+  "queue",
 ]);
 export type NoticeKind = z.infer<typeof NoticeKind>;
 
@@ -684,6 +729,104 @@ export const PrCard = z.object({
 });
 export type PrCard = z.infer<typeof PrCard>;
 
+/**
+ * Whether GitHub will merge a pull request now, in its own words. Mergeable is the default and carries no reason; a
+ * refusal carries GitHub's; while GitHub is still working it out, it says so rather than guess (D20).
+ */
+export const GithubVerdict = z.object({
+  merges: z.enum(["yes", "no", "unknown"]),
+  reason: z.string().nullable(),
+});
+export type GithubVerdict = z.infer<typeof GithubVerdict>;
+
+/** Two queued pull requests that will conflict with each other, in these files. */
+export const QueueOverlap = z.object({ with: z.string(), files: z.array(z.string()) });
+export type QueueOverlap = z.infer<typeof QueueOverlap>;
+
+/**
+ * Who heard something about a pull request: an agent by name, or, with no agent to tell, the inbox of its line, read by
+ * whoever takes it next. Recorded when it is told, so the dashboard never says someone was told who was not.
+ */
+export const Told = z.object({ to: z.string().nullable(), line: z.string().nullable(), at: z.string() });
+export type Told = z.infer<typeof Told>;
+
+export const QueueEntry = z.object({
+  pr: PullRequest,
+  /** 1 is first. */
+  place: z.number().int(),
+  line: z.string().nullable(),
+  /** The agent told what happens to it: whoever queued it, else whoever holds its issue, else its line's owner. */
+  agent: z.string().nullable(),
+  issues: z.array(z.string()),
+  overlaps: z.array(QueueOverlap),
+  github: GithubVerdict,
+  /** Pushed to since its agent set its state. */
+  pushedSince: z.boolean(),
+  /** Who was told of GitHub's present refusal, null when nobody was or GitHub does not refuse it. */
+  refusalTold: Told.nullable(),
+});
+export type QueueEntry = z.infer<typeof QueueEntry>;
+
+export const AfterMerge = z.object({ argv: z.array(z.string()).min(1), in: z.string() });
+export type AfterMerge = z.infer<typeof AfterMerge>;
+
+export const RepoQueue = z.object({
+  /** The repo's key here, such as OCT. */
+  repo: z.string(),
+  name: z.string(),
+  /** Its GitHub owner/name. */
+  github: z.string().nullable(),
+  /** Whether conflicts are found exactly, in a checkout on this machine, or only from GitHub's flag. */
+  conflictsFrom: z.enum(["git", "github"]),
+  held: z.object({ by: z.string(), at: z.string(), why: z.string() }).nullable(),
+  settings: z.object({ mergeMethod: MergeMethod, afterMerge: AfterMerge.nullable() }),
+  main: z.object({
+    checks: PrChecks,
+    sha: z.string().nullable(),
+    lastMerged: z.string().nullable(),
+    lastMergedAt: z.string().nullable(),
+    /** Who was told main's checks fail since the last merge, null when nobody was or they do not fail. */
+    failingTold: Told.nullable(),
+  }),
+  /**
+   * What the server still owes the queue: the follow-up of a merge (its conflict check, after-merge command and main
+   * watch), and a conflict check something asked for, by the token it answers with. Kept here, so a merge an agent
+   * reports, or a server restart, loses neither.
+   */
+  owed: z.object({ followUp: z.string().nullable(), check: z.string().nullable() }),
+  afterMergeRun: z
+    .object({ pr: z.string().nullable(), at: z.string(), exitCode: z.number().int(), output: z.string() })
+    .nullable(),
+  entries: z.array(QueueEntry),
+  /** Open pull requests not queued. */
+  open: z.array(PullRequest),
+  /** Merged in the last 24 hours: the server does not know where the developer's day starts. */
+  mergedToday: z.array(PullRequest),
+  /** Entries marked ready that GitHub will merge: the merges the developer can do now. */
+  willMerge: z.number().int(),
+});
+export type RepoQueue = z.infer<typeof RepoQueue>;
+
+/** Where a pull request stands after an agent queued it, moved it or set its state: what is ahead, what it overlaps. */
+export const QueuePlace = z.object({
+  pr: PullRequest,
+  queue: z.string().nullable(),
+  place: z.number().int().nullable(),
+  of: z.number().int(),
+  ahead: z.array(
+    z.object({
+      ref: z.string(),
+      number: z.number().int(),
+      title: z.string(),
+      stateLabel: z.string().nullable(),
+      line: z.string().nullable(),
+      agent: z.string().nullable(),
+    }),
+  ),
+  overlaps: z.array(QueueOverlap),
+});
+export type QueuePlace = z.infer<typeof QueuePlace>;
+
 export const IssueCard = z.object({
   issue: Issue,
   blockedBy: z.array(z.string()),
@@ -792,6 +935,10 @@ export const LineWork = z.object({
 });
 export type LineWork = z.infer<typeof LineWork>;
 
+/** Where a pull request stands in its repo's queue. */
+export const QueuedAt = z.object({ repo: z.string(), place: z.number().int(), of: z.number().int() });
+export type QueuedAt = z.infer<typeof QueuedAt>;
+
 export const LineDetail = z.object({
   line: Line,
   /** Every step, critical path and branches, in the tree's order read top to bottom. */
@@ -810,6 +957,8 @@ export const LineDetail = z.object({
   work: z.array(LineWork),
   /** Its pull requests still open, ready to merge first, then open ones, then drafts. */
   prs: z.array(PullRequest),
+  /** Each queued pull request's place in its repo's queue, by ref. */
+  places: z.record(z.string(), QueuedAt),
 });
 export type LineDetail = z.infer<typeof LineDetail>;
 
@@ -943,6 +1092,8 @@ export const LineHome = z.object({
   ),
   /** Its pull requests still open, ready to merge first, as the line's panel lists them. */
   prs: z.array(PullRequest),
+  /** Each queued pull request's place in its repo's queue, by ref. */
+  places: z.record(z.string(), QueuedAt),
 });
 export type LineHome = z.infer<typeof LineHome>;
 

@@ -78,7 +78,7 @@ what it is, what you do, other ways out.
 
 - Designed in: Items.dc.html, state G; Line-States.dc.html, state D
 - What it shows: one sentence of what went wrong, its detail, then the action that fits, then "I'll own it" and "Table it". The kinds: "Nothing can start a session. No start command is set for VIDEO." Try now; "A start keeps failing. Three tries, each exits at once (exit 127)." Try now; "Every session is busy. 1 of 1 allowed is running." Start one anyway; "Its checkout could not be made. gh repo clone failed: not logged in." Set its checkout; "It names no repo. No agent can take it; own it or give it a repo." I'll own it; "The runner is only watching. It logs what it would start; turn it on in agent-setup.json." I'll own it.
-- Changes from today: each kind says what happened and its cause in two short sentences; I'll own it and Table it always follow the kind's own action (today Table it comes before I'll own it).
+- Changes from today: each kind says what happened and its cause in two short sentences; I'll own it and Table it always follow the kind's own action (today Table it comes before I'll own it). On the line's own page Edit comes last, unnumbered, opening LineEditSheet, so a line that needs stepping in can still be renamed or given a repo.
 - Loading: the action shows its busy word (Primitives Button: "Trying…").
 - Error: each action it waits with Undo like every choice; a request the tracker never took, or a refusal when it takes effect, is said in the Undo bar ("Did not happen: …") with Dismiss; the pressed one says it is on its way, and the rest wait.
 - Empty: never empty: it exists only while a line needs stepping in.

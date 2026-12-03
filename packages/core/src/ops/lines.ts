@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { contracts } from "../contracts.ts";
 import { OctoError } from "../errors.ts";
 import type { EventAttrs, Line, LinePlacement, LineState } from "../schemas.ts";
@@ -10,7 +11,7 @@ import { filterEntities } from "../store/docs.ts";
 import { allLines, requireLine, requireProject, summarize } from "../store/entities.ts";
 import { loadGraph } from "../store/graph.ts";
 import { IssueRow, PrRow } from "../store/rows.ts";
-import { openPrsOn } from "./prs.ts";
+import { linePrs } from "./prs.ts";
 import { afterAdd, afterMove, settleHeldWork, windDown } from "../agents/claims.ts";
 import { DEVELOPER } from "../agents/state.ts";
 import { addNotice } from "../store/agents.ts";
@@ -58,6 +59,10 @@ export function emitLine(
 
 function checkRepos(ctx: Ctx, repos: readonly string[] | undefined): string[] {
   return [...new Set((repos ?? []).map((repo) => requireProject(ctx, repo).ref))];
+}
+
+function sameList(one: readonly string[], other: readonly string[]): boolean {
+  return one.length === other.length && one.every((value, index) => value === other[index]);
 }
 
 function setRepos(ctx: Ctx, line: string, repos: readonly string[]): void {
@@ -205,6 +210,38 @@ function targetRank(
     return targetRank(ctx, line, input);
   }
   return rankBetween(low, high);
+}
+
+/**
+ * Repos a line is about to lose must not strand anything: agents working on it need one to work in, and open work in a
+ * repo it drops would no longer be offered to its owner. The developer's own tasks belong to no repo.
+ */
+function checkReposKept(ctx: Ctx, line: Line, repos: readonly string[]): void {
+  // Same rule as adding a line: with no repo, no agent could work on it. One not working yet becomes the developer's
+  // own when it starts with none.
+  if (repos.length === 0 && line.state === "working" && line.ownedBy === null) {
+    throw new OctoError(
+      "invalid_input",
+      `${line.ref} must keep a repo while agents work on it`,
+      "Name a repo with --repo, or make the line your own first.",
+    );
+  }
+  const dropped = line.repos.filter((repo) => !repos.includes(repo));
+  if (dropped.length === 0) return;
+  const stranded = rows(
+    ctx,
+    z.object({ ref: z.string(), project: z.string() }),
+    `SELECT ref, project FROM issues WHERE line = ? AND project IN (${dropped.map(() => "?").join(", ")})
+       AND status NOT IN ('done', 'cancelled') AND assignee IS NOT ? ORDER BY createdAt`,
+    [line.ref, ...dropped, DEVELOPER],
+  );
+  const [first] = stranded;
+  if (first === undefined) return;
+  throw new OctoError(
+    "conflict",
+    `${stranded.map((issue) => issue.ref).join(", ")} ${stranded.length === 1 ? "is" : "are"} still open on ${line.ref} in ${[...new Set(stranded.map((issue) => issue.project))].join(", ")}`,
+    `Finish or close ${stranded.length === 1 ? "it" : "them"}, or move ${stranded.length === 1 ? "it" : "them"} to another line, first.`,
+  );
 }
 
 export const lineOps = [
@@ -397,7 +434,7 @@ export const lineOps = [
         assignee: issue.assignee,
         prs: prsOf(issue.ref),
       })),
-      prs: openPrsOn(ctx, line.ref),
+      ...linePrs(ctx, line.ref),
     };
   }),
 
@@ -565,6 +602,59 @@ export const lineOps = [
       `${updated.ref} is back with the agents: ${updated.title}`,
       changes,
     );
+    return updated;
+  }),
+
+  bind(contracts.lineUpdate, (ctx, input) => {
+    const line = requireLine(ctx, input.ref);
+    const asked = [input.title, input.repos, input.recommendation, input.why, input.urgent];
+    if (asked.every((value) => value === undefined)) {
+      throw new OctoError(
+        "invalid_input",
+        "Nothing to change",
+        "Pass --title, --repo, --recommend, --why or --urgent.",
+      );
+    }
+    const proposal =
+      input.recommendation !== undefined || input.why !== undefined || input.urgent !== undefined;
+    // What is recommended for a line, and why, is a proposal's: placed, the line is in the developer's order.
+    if (proposal && line.state !== "proposed") {
+      throw new OctoError(
+        "conflict",
+        `${line.ref} is not a proposal any more`,
+        "Only a proposed line has a recommendation, a why and an urgency to change.",
+      );
+    }
+    const repos = input.repos === undefined ? undefined : checkRepos(ctx, input.repos);
+    const changingRepos = repos !== undefined && !sameList(repos, line.repos);
+    if (changingRepos) checkReposKept(ctx, line, repos);
+    const changes = applyPatch(ctx, "lines", line.ref, line, {
+      title: input.title,
+      recommendation: input.recommendation,
+      recommendationWhy: input.why,
+      urgentReason: input.urgent,
+    });
+    if (changingRepos) {
+      setRepos(ctx, line.ref, repos);
+      changes.repos = { from: line.repos, to: repos };
+      // The repos live in their own table; the line changed all the same, so its version moves.
+      if (Object.keys(changes).length === 1) {
+        ctx.sql.run("UPDATE lines SET version = version + 1, updatedAt = ? WHERE ref = ?", [
+          ctx.now,
+          line.ref,
+        ]);
+      }
+    }
+    const updated = requireLine(ctx, line.ref);
+    if (Object.keys(changes).length > 0) {
+      emitLine(
+        ctx,
+        "line.updated",
+        updated,
+        `${updated.ref} updated (${Object.keys(changes).join(", ")}): ${updated.title}`,
+        changes,
+      );
+    }
     return updated;
   }),
 

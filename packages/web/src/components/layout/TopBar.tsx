@@ -9,6 +9,8 @@ export interface TopBarProps {
   path: string;
   /** Everything waiting on the developer, or null while it loads. */
   waiting: number | null;
+  /** Pull requests marked ready that GitHub will merge, or null while they load (D20). */
+  merges?: number | null;
   /** How much is unseen in the Log, and how many agents are working, for More to say. */
   logNote?: string | null;
   agentsNote?: string | null;
@@ -20,12 +22,14 @@ export interface TopBarProps {
 }
 
 /**
- * One bar on every page, one row high: the name; Lines and For you, with how much waits on you; then New line and More,
- * which holds the Log, Agents, the appearance and the keys.
+ * One bar on every page, one row high: the name; Lines, For you with how much waits on you, and Pull requests with how
+ * many GitHub will merge of those marked ready; then New line and More, which holds the Log, Agents, the appearance and
+ * the keys.
  */
 export function TopBar({
   path,
   waiting,
+  merges = null,
   logNote = null,
   agentsNote = null,
   onNewLine,
@@ -53,6 +57,16 @@ export function TopBar({
             onGo={navigate}
           >
             For you
+          </BarLink>
+          <BarLink
+            href="/prs"
+            current={path === "/prs"}
+            count={merges ?? undefined}
+            label={merges === null ? "Pull requests" : `Pull requests, ${merges} to merge`}
+            short="PRs"
+            onGo={navigate}
+          >
+            Pull requests
           </BarLink>
         </>
       }

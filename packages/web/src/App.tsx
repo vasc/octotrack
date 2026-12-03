@@ -9,6 +9,7 @@ import { LoadingState } from "./components/ui/states.tsx";
 import { filterAt } from "./lib/forYou.ts";
 import { useRoute } from "./lib/router.ts";
 import { NotFoundPage } from "./components/layout/NotFoundPage.tsx";
+import { PullRequestsPage } from "./components/prs/PullRequestsPage.tsx";
 
 /** Loaded on its own, so that the dashboard's bundle does not carry the specimen. */
 const DesignPage = lazy(() =>
@@ -19,7 +20,8 @@ function Page({ path }: { path: string }) {
   const filter = filterAt(path);
   if (filter !== null) return <ForYouPage filter={filter} />;
   const line = /^\/lines\/(L-\d+)$/.exec(path)?.[1];
-  if (line !== undefined) return <LinePage lineRef={line} />;
+  // Keyed by its ref: another line's page starts afresh, with no sheet or words left open from the one before.
+  if (line !== undefined) return <LinePage key={line} lineRef={line} />;
   switch (path) {
     case "/lines":
       return <HomePage />;
@@ -27,6 +29,8 @@ function Page({ path }: { path: string }) {
       return <FeedPage />;
     case "/agents":
       return <AgentsPage />;
+    case "/prs":
+      return <PullRequestsPage />;
     default:
       return <NotFoundPage path={path} />;
   }

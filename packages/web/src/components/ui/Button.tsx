@@ -75,3 +75,24 @@ export function IconButton({
     </button>
   );
 }
+
+/**
+ * A link that looks like a button, for where the way forward leaves the dashboard: Open in GitHub, where the developer
+ * merges. It opens in a new tab, its outward arrow after its words.
+ */
+export function ButtonLink({
+  href,
+  variant = "plain",
+  children,
+}: {
+  href: string;
+  variant?: "primary" | "plain";
+  children: ReactNode;
+}) {
+  return (
+    <a className="ui-button" data-variant={variant} href={href} target="_blank" rel="noreferrer">
+      {children}
+      <Icon name="external" />
+    </a>
+  );
+}
