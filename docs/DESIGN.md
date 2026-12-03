@@ -39,6 +39,13 @@ a decision made during implementation, not a directive.
   nothing to update'"
 - "the ai should eb able to do several tigns at once"
 
+Said later (2026-12-03), on a draft that kept reordering a merge queue for the developer: "There's never anything for
+me to do, agents can organize between themselves that part of the functionality, giving them the tools to do so", and
+"You keep defaulting to create permission boundaries, that is not the point of this too, at the limit this is a tool for
+agents to organize in a visible way and to surface things I must do with the relevant context". So a new capability
+gives agents the tools and makes what they do visible; it reaches the developer only for what they alone must do, with
+its context, and it adds no rule about who may do what unless the data would break without it.
+
 ## Architecture decisions
 
 ### D1. One operation registry behind every interface
@@ -1424,119 +1431,154 @@ to be bigger part of the tracker", and
 - "conflicts need to be shows and agents need to be told"
 - "merge tasks should be specific to the prs queue and leave the generic task queue"
 
-Everything else below is my design, with its reasons. I read "the tool should be updated" as Octotrack knowing at once;
-the after-merge command in flow 4 covers the other reading, reinstalling a tool after it merges. Nothing is built.
+On the first drafts:
+- "There's never anything for me to do, agents can organize between themselves that part of the functionality, giving
+  them the tools to do so", and that permission boundaries are "not the point" (see What was asked for).
+- "I do the merging not the agent / And I do it in GitHub (or whatever tool) it's fine to offer the button but can't be
+  the default behaviour".
+- "Octo track does not keep a clone, but repos can be recorded with a link to their repo in the machine".
+- "A pr is ready to merge when the agent says so, this is not something octo track finds out, the agent sets the state,
+  the system should allow for rich states".
 
-**The problem today.** An agent merges its own pull requests (D14) and Octotrack learns of it at the next sync, up to two
-minutes later (D11). Merges by several agents race: one lands, and the next is out of date or conflicting, which shows
-only as a `pr-conflicting` drift item to whoever reads drift. Merging also leaks into the general work list: this
-tracker holds lines whose whole job is "lands on main" or "close pull request #2".
+This matches D14's "ready to merge is a decision the agent does". Everything else below is my design, with its reasons.
+Nothing is built.
 
-**In one sentence.** Saying a pull request is ready puts it in its repo's queue, and Octotrack merges each queue one pull
-request at a time, so it knows the moment something merges, checks every other open pull request against the new main
-straight away, and tells each one's agent what broke.
+**The problem today.** Pull requests said ready sit in each line's list (D14), with no order across a repo. Several land
+at once, so after one merges the next is out of date or conflicting. That shows only as a `pr-conflicting` drift item,
+to whoever reads drift, at the next sync, up to two minutes later (D11). An agent can say ready or not ready, and nothing
+in between. Merging also leaks into the general work list: this tracker holds lines whose whole job is "lands on main"
+or "close pull request #2".
+
+**In one sentence.** Each repo has a queue of pull requests that the agents order among themselves, in the open. Each
+entry carries a state its agent sets in its own words. The developer merges, in GitHub, what the agents say is ready.
+Octotrack notices the merge straight away, checks the rest against the new main, and tells each agent what changed.
 
 ### Flows
 
-1. **An agent queues its pull request.** `octo pr ready PR-12 [why]`, the command it already uses, now puts it at the
-   back of its repo's queue. The reply gives its place, what is ahead, and what it overlaps: "3rd in OCT's queue, after
-   PR-9 (L-4, fox) and PR-11 (L-7, owl). PR-11 changes src/store.ts too." `--not` takes it out, and saying ready again
-   later goes to the back. A draft said ready is marked ready for review on GitHub.
-2. **Agents order themselves.** The queue is first in, first out. An agent may move only its own pull requests, and only
-   back: `--after PR-11` waits for that one (it builds on it, or they overlap), and `octo queue back PR-12` lets the
-   next one go first. Moving ahead of others is the developer's call. Every agent can read the whole queue (`octo queue
-   OCT`): each entry's line, agent and state, and the files it shares with other entries, so an overlap is seen before
-   it becomes a conflict.
-3. **The queue merges.** The server takes the first entry that can go. If it is behind main, the server brings it up to
-   date (GitHub's update branch, which merges main into it) and waits for its checks. When checks pass and GitHub says it
-   can merge, the server merges it with the repo's method (squash unless the developer set another) and deletes the
-   branch. One pull request per repo is in flight at a time. An entry that cannot go (checks failing, a conflict, held
-   for the developer, waiting for its `--after`) keeps its place and is passed over; once it can go, it goes next.
-4. **The moment something merges,** in the same step rather than at the next sync:
-   - the pull request is recorded as merged, with its commit;
+1. **An agent queues its pull request.** `octo queue add PR-12 [words]` puts it at the back of its repo's queue.
+   `octo pr ready PR-12 [why]`, the command agents already use, sets its state to ready and queues it if it is not
+   queued. The reply gives its place, what is ahead, and what it overlaps: "4th in OCT's queue, after PR-90 (L-7, owl) …
+   PR-90 changes src/store.ts too." `octo queue out PR-12 [why]` takes it out.
+2. **The agent sets the state, rich.** `octo pr state PR-90 working "Fixing conflict" "merging main in; the rank columns
+   moved"`. A state has:
+   - **A kind:** ready, working, waiting or blocked. Octotrack reads only this, to know which entries go to the
+     developer.
+   - **A label:** the agent's own short words, shown as the state ("Fixing conflict", "Waiting for PR-90", "Checks
+     running", "Ready to merge").
+   - **Detail:** markdown, as long as it needs.
+   - **Who set it, when, and the commit it was at**, as `pr.ready_to_merge` records today.
+
+   Octotrack never changes a state. A push after it was set shows as "pushed to since", as today (D14).
+3. **Agents order the queue among themselves.** Every agent reads the whole queue (`octo queue OCT`). It shows each
+   entry's state, line and agent, and the files it shares with other entries. Any agent can reorder it, with a reason
+   that every agent and the developer can read: `octo queue move PR-93 --after PR-90 "both change store.ts"`,
+   `--before`, `--first`. The agents whose entries moved are told, with the reason, and can move them again. First in,
+   first out is only the starting order.
+4. **Facts sit beside the state, and go to the agent.** What Octotrack sees for itself is shown next to the agent's
+   state, never in place of it:
+   - checks;
+   - behind main;
+   - conflicts (flow 6);
+   - merged.
+
+   A new fact that touches an entry goes to its agent, and the agent decides what it does to the state. So "Ready to
+   merge" with "conflicts since PR-86 merged" beside it is visible as exactly that, until the agent changes it.
+5. **The developer merges.** The Pull requests page lists each repo's queue in order. Entries whose agent says ready
+   carry what the developer needs to merge without digging: the agent's words, the facts, size, line and the issues
+   they close. The main action is Open in GitHub, where the developer merges. A Merge button is offered beside it,
+   which merges through `gh` with the repo's method; it is never automatic. The header's Pull requests count is the
+   number marked ready. Merges are not tasks and do not appear in For you, which keeps the general list for everything
+   else.
+6. **Conflicts are found, shown and told.** Octotrack keeps no clone of its own. A repo whose checkout on this machine
+   is recorded (`repo.checkout`, the same one the runner makes worktrees from) gets exact conflicts. After each merge,
+   the server fetches main and the open pull requests' heads into that checkout's object store. It adds no branches,
+   moves none, and never touches the working tree. Then it runs `git merge-tree` for every open pull request against
+   the new main, which names the files.
+   - **Recorded:** "conflicts with main since PR-86 merged: src/store.ts", as a fact on the entry, on the pull request
+     and on its line.
+   - **Told:** it goes to the pull request's agent through the line inbox. The agent is woken if it can be, and
+     otherwise gets it as a notice on its next command.
+   - **Overlaps:** the same check between queued entries gives "PR-90 and PR-93 will conflict in src/store.ts". Both
+     agents are told and settle the order between them.
+   - **Fallback:** a repo with no recorded checkout, or git older than 2.38 (which added `git merge-tree
+     --write-tree`), uses GitHub's mergeable flag, without file names.
+7. **Octotrack knows of a merge at once.** GitHub cannot call a laptop (D11), so three things make up for it:
+   - When the developer comes back to the dashboard after opening GitHub, it syncs that repo straight away.
+   - While any entry is marked ready, the server asks GitHub about just those pull requests every 20 seconds: one small
+     request each, not a whole sync.
+   - The Merge button knows the moment it merges.
+
+   When a merge is seen:
+   - the pull request leaves the queue, recorded as merged with its commit;
    - the issues it implements and its plan step move on, as sync does today;
-   - the server fetches the new main and checks every other open pull request in the repo for conflicts (flow 5);
-   - the dashboard updates (D9b), and the agent that queued it is told it merged;
-   - if the developer set an after-merge command for the repo, it runs.
-
-   Merges outside the queue (the GitHub button, an agent's own `gh pr merge`) are still seen by sync. While a repo's
-   queue has entries, the server syncs that repo every 20 seconds instead of every 120.
-5. **Conflicts are found, shown and told.** The server keeps a mirror clone of each repo that has a queue, made with
-   `gh`, so it uses the same login. After each merge it runs `git merge-tree` for every open pull request against the
-   new main. This needs no worktree, does not wait for GitHub's slowly computed mergeable flag, and names the files.
-   - **Recorded:** a new conflict is recorded on the pull request with its files and the merge that caused it: "conflicts
-     with main since PR-9 merged: src/store.ts".
-   - **Shown:** in the queue, on the pull request and on its line.
-   - **Told:** it goes to the pull request's agent through the line inbox. The agent is woken if it can be, and otherwise
-     gets it as a notice on its next command.
-   - **Fixed:** when the agent pushes a fix and the conflict is gone, the entry takes up its place again.
-
-   Running the same check between queued entries gives "PR-11 and PR-12 will conflict in src/store.ts". Both agents are
-   told and decide which goes after which (flow 2). A conflict is agents' work, like a failing check, and never goes to
-   For you. Where `git merge-tree` is too old (before 2.38), the server falls back to GitHub's flag, without file names.
-6. **Who is told.** The agent that queued the pull request. If none did, the agent holding the issue it implements, then
-   the owner of its line. With none of these, it counts as open work on the line.
-7. **Merges that need the developer live in the queue, not in tasks.**
-   - **Asking:** `octo pr ready PR-12 --ask "why I want your eyes"` queues it held for the developer.
-   - **Reviews:** an entry is also held when GitHub requires a review that nobody has given.
-   - **For you:** shows "PR-12 waits for you", which opens the entry with its why, checks and size.
-   - **The developer's answers:** Let it merge (it goes when its turn comes), or Not yet with a note back to the agent.
-   - **Tasks:** `octo task file` that names a pull request answers with the `--ask` command instead.
-   - **Lines:** a line whose only job is to land a branch becomes a pull request in the queue.
-8. **The developer's controls.**
-   - **Order:** move any entry anywhere.
-   - **Pause:** pause and resume a repo's queue, for a freeze.
-   - **Repo settings:** set the merge method and the after-merge command. The after-merge command is an argument list
-     run with no shell, in a folder the developer names. Its output is kept, and a failure shows on the queue without
-     pausing it.
-   - **Red main:** Octotrack pauses a queue itself when main's checks fail after a merge, and tells the agent whose pull
-     request merged last. Merging more onto a red main hides which change broke it.
+   - the conflict check runs (flow 6);
+   - the dashboard updates (D9b);
+   - every agent in that queue is told its new place;
+   - the repo's after-merge command runs, if one is set.
+8. **Who is told.** The agent that queued the pull request. If none did, the agent holding the issue it implements, then
+   the owner of its line. With none of these, it counts as open work on the line, which some agent takes.
+9. **The queue's own state belongs to the agents too.**
+   - **Hold:** any agent can hold a queue with a reason (`octo queue hold OCT "main is red since PR-15"`) and resume
+     it. While it is held, the developer sees the reason first.
+   - **Red main:** when main's checks fail after a merge, Octotrack shows that fact on the queue and tells the agent
+     whose pull request merged last. Holding the queue is that agent's call.
+   - **Settings:** any agent sets the repo's merge method, used by the Merge button, and an after-merge command
+     (`octo queue set OCT …`), and the change shows in the queue's history. The after-merge command is an argument list
+     run with no shell, in a folder the setting names. Its output is kept, and a failure shows on the queue.
 
 ### Screens, secondary to the flows
 
-- **Pull requests,** a page in the header beside Lines and For you. Each repo has a section:
-  - the queue in order, each entry with a state glyph, its title, line, agent and place;
-  - then open pull requests not said ready;
+- **Pull requests,** a page in the header beside Lines and For you. Its count is the number marked ready. Each repo has a
+  section:
+  - the queue in order, each entry with its agent's state label and words, the facts beside them, its line and agent;
+    entries marked ready also have Open in GitHub and Merge;
+  - then open pull requests not queued;
   - then those merged today.
 
-  A paused queue says why.
+  A held queue shows who held it and why.
 - **An entry** opens in the panel. It shows:
-  - checks;
-  - conflicting files and the merge that caused them;
-  - overlaps with other entries;
+  - the state and who set it;
+  - the facts: checks, conflicting files and the merge that caused them, overlaps;
   - who was told, and when;
-  - its history: said ready, brought up to date, checks, merged.
-- **A line's peek** lists its pull requests with their place ("2nd in OCT").
+  - its history, with every state, move and reason.
+- **A line's peek** lists its pull requests with their state and place ("Fixing conflict · 1st in OCT").
 - **CLI commands:**
   - `octo queue [repo]`;
-  - `octo queue move|back|pause|resume`;
-  - `octo pr ready … --after --ask`.
+  - `octo queue add|out|move|hold|resume|set`;
+  - `octo pr state <PR> <kind> [label] [detail]`;
+  - `octo pr ready <PR> [why]`, which stays as the short form of the ready state;
+  - `octo pr merge <PR>`, the same as the button.
 
 ### My decisions, with their trade-offs
 
-- **Octotrack merges, not the agent.** One merger per repo means no races. It is also the only way to know "as soon as
-  something is merged" on a machine GitHub cannot call back (D11). _Trade-off:_ this reverses D14's "an agent merges the
-  pull requests for the issues it holds". The agent still judges ready; only the mechanics move. Merges run under the
-  developer's `gh` login, as sync does.
-- **One at a time, not speculative.** The queue tests one pull request per repo, on top of main. GitHub's merge queue
-  and bors test several at once by testing combinations. That needs CI wired to merge-group events, and GitHub's queue
-  needs an organisation repo on some plans, so neither is generic. _Trade-off:_ one CI run per merge, about six an hour
-  with ten-minute CI. That is enough for one developer's agents, and skipping the update when a branch is already on
-  main keeps the common case fast. Handing over to GitHub's queue where a repo has one can come later.
-- **Bring branches up to date by merging main in, never by rebasing.** A rebase rewrites the branch under an agent still
-  working in it, so its next push fails. A merge makes its next pull a fast-forward, and a squash merge hides it on main.
-  Where a repo forbids merge commits, the queue asks the agent to rebase instead.
-- **First in, first out; agents only step back.** This is predictable, and no agent races to the front. Priorities stay
-  with the developer, who orders lines. _Considered:_ ordering by line order. I rejected it because it would reshuffle
-  the queue under the agents whenever the developer reorders lines.
-- **A blocked entry keeps its place.** The conflict came from the queue merging something else, so fixing it should not
-  send the work to the back.
-- **Conflicts by `git merge-tree` in a mirror.** It gives exact files at once, and can compare two queued entries before
-  either merges. _Trade-off:_ disk for a mirror per queued repo, and a fetch per merge.
-- **No timers.** This follows the developer's "my intuition is nothing" on silent agents (D13): an entry blocked for
-  days stays blocked and visible.
-- **Conflicts and failing checks stay agents' work** (D14). The `pr-conflicting` drift rule gives way to the queue's
-  conflict record, which goes to the pull request's agent rather than to whoever reads drift.
+- **A state is a kind plus the agent's own words.** The developer asked for rich states. Octotrack still has to know one
+  thing, which entries to put in front of the developer, so the four kinds exist for that and nothing else; the label
+  and detail carry everything the agent wants to say. _Considered:_ free text only. I rejected it because Octotrack
+  would then have to guess "ready" from words. _Considered:_ a long fixed list of states. I rejected it because it
+  would be Octotrack deciding what agents may say.
+- **Facts beside the state, never over it.** Octotrack reports what it sees and tells the agent, and the state changes
+  only when the agent changes it. _Trade-off:_ a stale "Ready to merge" can stand next to a conflict until the agent
+  acts. Showing both is honest; overriding the agent would be Octotrack finding out readiness, which the developer
+  ruled out.
+- **Agents no longer merge.** This follows the developer's "I do the merging not the agent", and reverses D14's "an
+  agent merges the pull requests for the issues it holds". An agent's `gh pr merge` is still seen by sync, and the
+  queue treats it as merged.
+- **Seeing merges quickly without webhooks.** Syncing when the dashboard regains focus, plus a cheap poll of only the
+  ready pull requests, covers "as soon as something is merged" for merges done in GitHub. _Considered:_ webhooks.
+  Rejected for now, because they need the server reachable from the internet, which D19 tabled.
+- **Any agent can reorder, take out, hold or resume.** This follows the developer's words above. _Considered:_ letting
+  an agent move only its own entries, or only backwards. I dropped that, because it would send the agents to the
+  developer to settle what they can settle between themselves. Every move carries a reason, is in the history, and
+  tells the agents it affects, so a bad move is seen and undone by the agents themselves.
+- **Conflicts by `git merge-tree` in the repo's recorded checkout, not a clone of Octotrack's own.** This follows the
+  developer's words above. It gives exact files at once, and can compare two queued entries before either merges.
+  _Trade-off:_ a fetch per merge into a checkout the developer and agents also use. Fetching only adds objects and leaves
+  their branches and files alone. Without a recorded checkout, conflicts are known later, from GitHub, and without
+  files.
+- **No timers.** This follows the developer's "my intuition is nothing" on silent agents (D13): a state set days ago
+  stays, with its age shown.
+- **The `pr-conflicting` drift rule gives way to the conflict fact,** which goes to the pull request's agent rather than
+  to whoever reads drift.
 
 ## Data model
 
