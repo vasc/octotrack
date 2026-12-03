@@ -1432,6 +1432,7 @@ to be bigger part of the tracker", and
 - "merge tasks should be specific to the prs queue and leave the generic task queue"
 
 On the first drafts:
+
 - "There's never anything for me to do, agents can organize between themselves that part of the functionality, giving
   them the tools to do so", and that permission boundaries are "not the point" (see What was asked for).
 - "I do the merging not the agent / And I do it in GitHub (or whatever tool) it's fine to offer the button but can't be
@@ -1439,6 +1440,8 @@ On the first drafts:
 - "Octo track does not keep a clone, but repos can be recorded with a link to their repo in the machine".
 - "A pr is ready to merge when the agent says so, this is not something octo track finds out, the agent sets the state,
   the system should allow for rich states".
+- "octo track should also surface if the pr is mergeable, so that is the agent says it's ready to merge that the view
+  surfaces gh will not allow merging when that happens".
 
 This matches D14's "ready to merge is a decision the agent does". Everything else below is my design, with its reasons.
 Nothing is built.
@@ -1479,15 +1482,28 @@ Octotrack notices the merge straight away, checks the rest against the new main,
    - checks;
    - behind main;
    - conflicts (flow 6);
+   - whether GitHub will merge it (below);
    - merged.
 
    A new fact that touches an entry goes to its agent, and the agent decides what it does to the state. So "Ready to
    merge" with "conflicts since PR-86 merged" beside it is visible as exactly that, until the agent changes it.
+
+   **Whether GitHub will merge it** comes from GitHub's own merge state (`mergeStateStatus`, with `reviewDecision` for
+   the reason), read by sync and by the quick poll in flow 7. Being mergeable is the default and carries no mark. Only
+   a refusal is shown, loudest on an entry its agent says is ready: "GitHub won't merge it", with GitHub's reason:
+   - an approving review is required;
+   - required checks fail or have not run;
+   - the branch is behind and a branch rule requires it up to date;
+   - it conflicts;
+   - it is still a draft;
+   - GitHub is still working it out, shown as not known yet rather than guessed.
+
+   When GitHub stops allowing a merge of an entry marked ready, its agent is told, like any new fact.
 5. **The developer merges.** The Pull requests page lists each repo's queue in order. Entries whose agent says ready
    carry what the developer needs to merge without digging: the agent's words, the facts, size, line and the issues
-   they close. The main action is Open in GitHub, where the developer merges. A Merge button is offered beside it,
-   which merges through `gh` with the repo's method; it is never automatic. The header's Pull requests count is the
-   number marked ready. Merges are not tasks and do not appear in For you, which keeps the general list for everything
+   they close, and whether GitHub will merge it. The main action is Open in GitHub, where the developer merges. A Merge
+   button is offered beside it, which merges through `gh` with the repo's method; it is never automatic, and it is off
+   while GitHub won't merge. The header's Pull requests count is the number marked ready that GitHub will merge. Merges are not tasks and do not appear in For you, which keeps the general list for everything
    else.
 6. **Conflicts are found, shown and told.** Octotrack keeps no clone of its own. A repo whose checkout on this machine
    is recorded (`repo.checkout`, the same one the runner makes worktrees from) gets exact conflicts. After each merge,
@@ -1528,10 +1544,10 @@ Octotrack notices the merge straight away, checks the rest against the new main,
 
 ### Screens, secondary to the flows
 
-- **Pull requests,** a page in the header beside Lines and For you. Its count is the number marked ready. Each repo has a
-  section:
+- **Pull requests,** a page in the header beside Lines and For you. Its count is the number marked ready that GitHub
+  will merge. Each repo has a section:
   - the queue in order, each entry with its agent's state label and words, the facts beside them, its line and agent;
-    entries marked ready also have Open in GitHub and Merge;
+    entries marked ready also have Open in GitHub and Merge, and GitHub's reason when it won't merge them;
   - then open pull requests not queued;
   - then those merged today.
 
@@ -1560,6 +1576,14 @@ Octotrack notices the merge straight away, checks the rest against the new main,
   only when the agent changes it. _Trade-off:_ a stale "Ready to merge" can stand next to a conflict until the agent
   acts. Showing both is honest; overriding the agent would be Octotrack finding out readiness, which the developer
   ruled out.
+- **GitHub's word on merging is shown, not folded into "ready".** The developer asked to see when GitHub will not
+  allow a merge the agent says is ready. Showing GitHub's own state and reason beside the agent's keeps both true: the
+  agent's judgement, and what the forge will accept. _Count:_ the header counts only ready entries GitHub will merge,
+  because it tells the developer how many merges they can do now; the others still show in the list with the reason.
+  Mergeable is the default and gets no mark or colour, following the developer's "Being mergeable is the default
+  state it does not require a color outside the pallet"; only a refusal is drawn. _Considered:_ working out
+  mergeability from checks and conflicts ourselves. Rejected, because branch rules,
+  required reviews and required checks live in GitHub, and only its own answer is right.
 - **Agents no longer merge.** This follows the developer's "I do the merging not the agent", and reverses D14's "an
   agent merges the pull requests for the issues it holds". An agent's `gh pr merge` is still seen by sync, and the
   queue treats it as merged.
