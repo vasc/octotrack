@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Changing what's written, every other state</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F45C6;text-decoration:none}a:hover{color:#1F2F94}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1400px; background: #F2F3F5; color: #14161B; font-family: 'Inter Tight', Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow: hidden">
+<div style="box-sizing: border-box; padding: 32px; columns: 3; column-gap: 36px">
+<p style="column-span: all; margin: 0 0 28px; padding: 10px 14px; border: 1px solid #E3E6EB; border-radius: 8px; background: #FFFFFF; font-size: 14px; color: #474D59">Every edit sheet keeps what was typed when it fails, says "Not saved: …" under Save with the tracker's own reason, and sends only what changed since it opened. Esc and Cancel close it; nothing is sent until Save.</p>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">A · More gains Repos and places</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 8px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><nav aria-label="More" style="display: flex; flex-direction: column; gap: 2px; width: 280px">
+<a href="#" style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 8px; color: #14161B; ">Log<span style="margin-left: auto; font-size: 13px; color: #6E7480"></span></a>
+<a href="#" style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 8px; color: #14161B; ">Agents<span style="margin-left: auto; font-size: 13px; color: #6E7480"></span></a>
+<a href="#" style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 8px; color: #14161B; background: #F2F4FE; font-weight: 600; ">Repos and places<span style="margin-left: auto; font-size: 13px; color: #6E7480">new</span></a>
+<a href="#" style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 8px; color: #14161B; ">Appearance<span style="margin-left: auto; font-size: 13px; color: #6E7480">Paper</span></a>
+<a href="#" style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 8px; color: #14161B; ">Keyboard shortcuts<span style="margin-left: auto; font-size: 13px; color: #6E7480">?</span></a>
+</nav></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">B · A line with no summary: Write one</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><div style="display: flex; align-items: center; gap: 8px"><h3 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6E7480">Summary</h3><button type="button" style="margin-left: auto; height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #2F45C6">Write one</button></div>
+<p style="margin: 0; color: #6E7480">No summary yet. Its owner writes one once the line starts.</p></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">C · A line edit that half saved</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><span style="font-weight: 600">Edit the line</span>
+<span style="color: #6E7480; font-size: 14px">… the fields as typed stay …</span>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><button type="button" style="height: 40px; padding: 0 18px; border: 0; border-radius: 9px; background: #14161B; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600">Save</button><button type="button" style="height: 40px; padding: 0 16px; border: 1px solid #E3E6EB; border-radius: 9px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; color: #14161B">Cancel</button></div>
+<span role="alert" style="font-size: 14px; color: #9A5200">The title saved; why it waits and its date not saved: Could not reach the tracker. Save again sends only those.</span></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">D · Repos and places: loading, and one part failed</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><h3 style="margin: 0; font-size: 17px; font-weight: 600">Repos</h3>
+<span style="font-size: 14px; color: #6E7480">Loading the repos…</span>
+<h3 style="margin: 8px 0 0; font-size: 17px; font-weight: 600">Places</h3>
+<span style="font-size: 14px; color: #14161B">Could not load the places.</span>
+<span style="font-size: 13px; color: #6E7480">The tracker did not answer. Repos above still work.</span>
+<button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #E3E6EB; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; color: #14161B; align-self: flex-start">Try again</button></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">E · Repos and places: nothing yet</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><h3 style="margin: 0; font-size: 17px; font-weight: 600">Repos</h3>
+<p style="margin: 0; color: #6E7480">No repo yet. An agent adds one the first time it files work, or with <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">octo project create</span>.</p>
+<h3 style="margin: 8px 0 0; font-size: 17px; font-weight: 600">Places</h3>
+<p style="margin: 0; color: #6E7480">No place yet. A task filed at one adds it, or add one here.</p>
+<div style="display: flex; gap: 8px"><input type="text" aria-label="A new place" placeholder="Add a place, like At the Mac" style="flex: 1; height: 38px; box-sizing: border-box; padding: 0 10px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B; font-size: 14px"><button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #E3E6EB; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; color: #14161B; height: 38px">Add</button></div></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">F · A rename to a name taken</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #6E7480">Rename At the bench<input type="text" value="at the mac" style="height: 38px; box-sizing: border-box; padding: 0 10px; border: 1.5px solid #2F45C6; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B; outline: none"></label>
+<div style="display: flex; gap: 6px"><button type="button" style="height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #14161B; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600">Rename</button><button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #E3E6EB; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; color: #14161B; height: 38px">Cancel</button></div>
+<span role="alert" style="font-size: 14px; color: #9A5200">Not renamed: there is a place called At the Mac already. Pick another name.</span></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">G · Removing a place with open tasks</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><span style="font-size: 17px; font-weight: 600">Remove At the bench?</span>
+<span style="color: #474D59">2 open tasks are there: <a href="#">PANEL-1</a> Measure the board and its holes, <a href="#">PANEL-6</a> Solder the header.</span>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">They move to<span style="display: flex; align-items: center; gap: 8px; height: 42px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B"><select aria-label="They move to" style="flex: 1; min-width: 0; appearance: none; border: 0; background: none; font: inherit; color: #14161B; outline: none"><option>Anywhere</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></label>
+<div style="display: flex; gap: 8px"><button type="button" style="height: 40px; padding: 0 18px; border: 0; border-radius: 9px; background: #14161B; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600">Remove</button><button type="button" style="height: 40px; padding: 0 16px; border: 1px solid #E3E6EB; border-radius: 9px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; color: #14161B">Cancel</button></div>
+<span style="font-size: 13px; color: #6E7480">With no open task there, Remove takes it off at once, with Undo.</span></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">H · An answered question: what you chose stays</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><span style="font-weight: 600">Options</span>
+<div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 36px; gap: 6px 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #EEF0F3">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #6E7480">A</span>
+<input type="text" aria-label="Option A" value="A grid of seven days" style="height: 38px; box-sizing: border-box; padding: 0 10px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B; font-size: 14px; font-weight: 600">
+<button type="button" aria-label="Take option A out" style="display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: #474D59"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+<span></span>
+<input type="text" aria-label="What option A means" value="The whole week at once; small type on a phone" style="height: 36px; box-sizing: border-box; padding: 0 10px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B; font-size: 14px; color: #474D59">
+<span></span>
+</div>
+<div style="display: grid; grid-template-columns: 22px minmax(0, 1fr) 36px; gap: 6px 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #EEF0F3">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #6E7480">B</span>
+<input type="text" aria-label="Option B" value="A list, a day per row" style="height: 38px; box-sizing: border-box; padding: 0 10px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B; font-size: 14px; font-weight: 600">
+<span style="display: grid; place-items: center; width: 36px; height: 36px; color: #B7BCC6" title="What you chose stays"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></span>
+<span></span>
+<input type="text" aria-label="What option B means" value="Easy to tap; one day on the screen at a time" style="height: 36px; box-sizing: border-box; padding: 0 10px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B; font-size: 14px; color: #474D59">
+<span></span>
+</div>
+<span style="font-size: 13px; color: #6E7480">B is what you answered, so it stays; its words can still change.</span></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">I · A question moved to a line nobody works on</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">On the line<span style="display: flex; align-items: center; gap: 8px; height: 42px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B"><select aria-label="On the line" style="flex: 1; min-width: 0; appearance: none; border: 0; background: none; font: inherit; color: #14161B; outline: none"><option>Shopping list export · L-8</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></label>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 12px; background: #F6F7F9; font-size: 14px; color: #474D59"><span style="font-weight: 600; color: #14161B">It waits there</span><span>L-8 is up next and nobody works on it, so the question waits on it, held, until it starts; it leaves For you meanwhile.</span></div></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">J · An issue edit refused</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><span style="font-weight: 600">Edit PANEL-4</span>
+<span style="color: #6E7480; font-size: 14px">… the fields as typed stay …</span>
+<div style="display: flex; gap: 8px"><button type="button" style="height: 40px; padding: 0 18px; border: 0; border-radius: 9px; background: #14161B; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600">Save</button><button type="button" style="height: 40px; padding: 0 16px; border: 1px solid #E3E6EB; border-radius: 9px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; color: #14161B">Cancel</button></div>
+<span role="alert" style="font-size: 14px; color: #9A5200">Not saved: step 5 is not in L-57's plan. Pick another step, or none.</span></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">K · Another line picked: its steps load</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">On the line<span style="display: flex; align-items: center; gap: 8px; height: 42px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B"><select aria-label="On the line" style="flex: 1; min-width: 0; appearance: none; border: 0; background: none; font: inherit; color: #14161B; outline: none"><option>Speaker enclosure · L-57</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">Step<span style="display: flex; align-items: center; height: 42px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B; color: #6E7480">Loading L-57's plan…</span></label>
+<span style="font-size: 13px; font-weight: 400; color: #6E7480">A line with no plan offers only None.</span></div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin: 0 0 36px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #59636E">L · A branch moved past what it holds up</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB, 0 12px 32px -16px rgba(20, 22, 27, 0.18)"><label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">Forks from<span style="display: flex; align-items: center; gap: 8px; height: 42px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B"><select aria-label="Forks from" style="flex: 1; min-width: 0; appearance: none; border: 0; background: none; font: inherit; color: #14161B; outline: none"><option>4a.1 · Take the photos</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></label>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 12px; background: #F6F7F9; font-size: 14px; color: #474D59"><span style="font-weight: 600; color: #14161B">What happens</span><span>From 4a.1 it can hold up only a later step of branch 4a, and there is none, so it stops holding up step 4, which goes ahead without it. Where later steps exist, a Holds up choice appears here instead.</span></div></div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

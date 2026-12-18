@@ -1707,8 +1707,80 @@ own words (title, done when, repos) nor any issue's or task's, so a typo in a ti
   repo, until a move that keeps the old ref as an alias is agreed. A watch is an agent's own subscription, cancelled and
   made again with `--since` rather than renamed.
 - **Not built yet on the dashboard, though the CLI can do it:** a tabled line's reason and date, a question's words or
-  line, a repo's name, the places list, an issue's status, priority, labels, line and step, and a line's headline and
-  summary. Each is a new piece of the dashboard, so it is designed and agreed first.
+  line, a repo's name, the places list, an issue's status, priority, labels, line and step, a line's headline and
+  summary, and the step a plan branch forks from. Each is a new piece of the dashboard, so it is designed first: the
+  proposal below, drawn on the Triage canvas's page "4 · Changing what's written".
+
+### Proposed: the same edits on the dashboard (designed, not agreed)
+
+**What the developer asked for**, in their words: "Design them", answering whether to design the dashboard's screens
+for the edits only the CLI could make. The fork point of a plan branch was not on that list; I added it because it is
+the same gap (`plan edit-branch --from` has no field in the dashboard's Change branch sheet).
+
+**The drawings** are on the Triage canvas, page 4, and in `design/canvas/triage/E-*.dc.html`: E-Tabled, E-Summary,
+E-Question, E-Issue, E-Setup, E-Repo, E-Branch, and E-States for every other state (A to L). Once agreed, each piece
+gets its section in `design/screens` as it is built, since `bun test design` refuses a section for a component that
+does not exist yet.
+
+**Decisions, each mine, with the reason and what was weighed:**
+
+- **A tabled line's reason and date are in the line's Edit sheet**, under "Tabled": "Why it waits", and "Look again"
+  as the Table sheet's chips (In a week, In a month, a date, No date), with what it said before under them. Saving sends
+  `line.table` with both, and only when either changed, since `line.table` clears a reason it is not sent. The foot
+  says "Still tabled; on 1 March it comes back to you." _Why:_ D21 made Edit the one word for changing what is written.
+  _Weighed:_ keeping Table on a tabled line as "Change why or date" and reopening the Table sheet; refused, because
+  that sheet is about the move (what winds down, what is held) and none of it happens on a change. A third call joins
+  the line's save, so a half save names each part that did not save (E-States C).
+- **A line's headline and summary are rewritten from Edit beside Summary**, in a sheet of their own: "Headline" (one
+  line, shown under the title and in Lines) and "Summary", with "What happens": it shows as written now, by the
+  developer; the owner writes over it the next time it sums the line up, and the Log keeps both. A line with none
+  offers "Write one" (E-States B). It sends `line.summarize`; Save is off until both are filled, as that operation
+  needs both. _Why:_ the summary is the owner's report with its own date, which a save resets; correcting it is rare
+  and belongs where it is read. _Weighed:_ putting both in the line's Edit sheet, one place for everything; refused,
+  because renaming a line would then sit beside rewriting the owner's report, and the sheet would need to explain a
+  date change for a field most edits never touch. The cost is a second Edit on a line page, in a different place.
+- **A question is edited from Edit in its panel's head**, as an issue is (D21), never from For you, which is for
+  answering. The sheet holds the question, "What you need to know", its options (each a label, and what it means on
+  its own row, removable, with Add an option), Recommended (an option or None) with Why, and where it is: "On the line"
+  and "About" an issue of that line. Taking out the recommended option sets Recommended to None. Once answered, the
+  chosen option cannot be taken out, though its words can change (E-States H), as `decision.update` requires. Moved
+  to a line nobody works on, the sheet says it will wait there held, out of For you, until the line starts (E-States
+  I). Why and each option's meaning may be left blank: the tracker holds agents to a question that stands alone
+  (every option says what it means, a recommendation says why), not the developer's own edits. _Left out, on
+  purpose:_ its kind, priority and due date, which the dashboard shows nowhere; a field to change them would be the
+  only place they appear. The CLI keeps them.
+- **An issue's sheet gains Status, Priority, Labels, On the line and Step.** Status and Priority are rows of choices,
+  all seven states on one line; Labels are chips with an × each and a field that adds one on Return; Step lists the
+  plan of the line picked, loading when another line is picked (E-States K), and None keeps it off the plan. Labels
+  are sent as what was added and what was taken off, so a label an agent added meanwhile stays. _Left out:_ who holds
+  it (an agent's claim, released from Agents) and its milestone (from before lines, read only). _An open task keeps
+  the fields it has:_ a task ends with Done or Can't do it, not a status, and moving it to another line would take it
+  from the agent waiting on its outcome.
+- **Repos and places get one page, "Repos and places", reached from More** (E-Setup, E-States A), between Agents and
+  Appearance. Repos are a table (name and key, GitHub name, checkout here, how many lines work in it) with Edit on
+  each, which opens a sheet for its name, its GitHub name and its checkout (E-Repo); its key stays, as every issue's
+  ref carries it. Adding a repo stays with agents (`octo project create`), as the page says. Places are a list in
+  their order, each with move up and move down, Rename in place, and Remove, and a field to add one at the foot.
+  Moving acts at once, as reordering lines does (D13); renaming and adding act on their button. _Why one page:_ both
+  are short lists that agents and tasks lean on and that change rarely; one entry in More keeps the menu short.
+  _Weighed:_ repos on the Agents page (agents work in them), and two entries in More; refused, the first because
+  Agents is about who is out there now, the second for a menu that grows by one item per list. _Why buttons, not
+  dragging:_ they work from the keyboard and on a phone, and a handful of places never needs a drag.
+- **A plan branch's Change sheet gains "Forks from"**, a list of every step of the plan grouped by sequence, without
+  the branch's own steps or those of a branch growing from it (E-Branch), with what happens said under it. When the new
+  fork point leaves what the branch holds up earlier in its sequence, the tracker refuses the move; the sheet says so
+  before Save and, where later steps exist, offers a Holds up choice of them or Nothing, else sends Nothing (E-States
+  L).
+- **Every edit sheet works as the line and issue ones built in D21 do:** it sends only what changed since it opened,
+  keeps what was typed when it fails, says "Not saved: …" with the tracker's own reason, and Esc or Cancel closes it.
+
+**Open question for the developer:**
+
+- **Removing a place that open tasks are at.** Today `place.remove` only takes the name off the list: its open tasks
+  keep saying "at the bench", and the next task filed there brings the place back. I recommend asking where they go
+  (E-States G: "They move to" another place or Anywhere), which needs `place.remove` to take where to move them.
+  _Alternatives:_ refuse while open tasks are there, as a repo with open work cannot be taken off a line; or keep
+  today's behaviour and say on the page that its tasks keep the name.
 
 ## Data model
 

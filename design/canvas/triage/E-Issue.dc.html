@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Editing an issue</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F45C6;text-decoration:none}a:hover{color:#1F2F94}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1100px; background: #F2F3F5; color: #14161B; font-family: 'Inter Tight', Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow: hidden">
+<header style="display: flex; align-items: center; gap: 32px; height: 56px; padding: 0 32px; border-bottom: 1px solid #E3E6EB">
+<a href="#" style="display: flex; align-items: center; gap: 10px; color: #14161B; font-weight: 600; letter-spacing: -0.01em"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8.2 2.8h7.6l5.4 5.4v7.6l-5.4 5.4H8.2l-5.4-5.4V8.2z"></path><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"></circle></svg>Octotrack</a>
+<nav aria-label="Pages" style="display: flex; gap: 4px">
+<a href="#" aria-current="page" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; background: #FFFFFF; color: #14161B; font-weight: 600; box-shadow: 0 1px 2px rgba(20, 22, 27, 0.08), 0 0 0 1px #E3E6EB">Lines</a>
+<a href="#" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; color: #5A606C; font-weight: 500">For you<span style="display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 10px; background: #FFF1DB; color: #8A4A00; font-size: 12px; font-weight: 700">11</span></a>
+<a href="#" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; color: #5A606C; font-weight: 500">Pull requests</a>
+</nav>
+<div style="display: flex; align-items: center; gap: 8px; margin-left: auto">
+<button type="button" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: #14161B; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>New line</button>
+<button type="button" aria-label="More: Log, Agents, repos and places, appearance, keys" style="display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #E3E6EB; border-radius: 8px; background: #FFFFFF; color: #474D59"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+</div>
+</header><main aria-hidden="true" style="display: flex; flex-direction: column; gap: 20px; width: 720px; margin-left: 80px; padding: 48px 0 64px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">Speaker enclosure</h1>
+<div style="display: flex; flex-direction: column; border-radius: 14px; background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EB"><div style="display: flex; flex-direction: column; padding: 14px 18px; border-bottom: 1px solid #EEF0F3"><span style="font-weight: 500">Print the base at 26 mm</span><span style="font-size: 13px; color: #6E7480">Issue · PANEL-3 · in review</span></div>
+<div style="display: flex; flex-direction: column; padding: 14px 18px; border-bottom: 1px solid #EEF0F3"><span style="font-weight: 500">Wall mount for the 4-inch square</span><span style="font-size: 13px; color: #6E7480">Issue · PANEL-4 · in progress</span></div>
+<div style="display: flex; flex-direction: column; padding: 14px 18px; border-bottom: 1px solid #EEF0F3"><span style="font-weight: 500">Measure the board and its holes</span><span style="font-size: 13px; color: #6E7480">Task · PANEL-1 · at the bench</span></div></div>
+</main><aside aria-hidden="true" style="position: absolute; top: 56px; right: 0; bottom: 0; width: 560px; box-sizing: border-box; display: flex; flex-direction: column; background: #FFFFFF; border-left: 1px solid #E3E6EB">
+<div style="display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 16px 0 28px; border-bottom: 1px solid #EEF0F3; font-size: 13px; color: #6E7480">
+<span style="font-weight: 600; color: #474D59">Issue</span><span aria-hidden="true">·</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">PANEL-4</span>
+<button type="button" style="margin-left: auto; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #2F45C6">Edit</button>
+<span style="display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #F2F3F5; color: #474D59"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px; padding: 24px 28px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em">Wall mount for the 4-inch square</h2>
+<span style="font-size: 13px; color: #6E7480">In progress · held by panel-widgets · acme/homepanel</span>
+<p style="margin: 0; color: #474D59">Two screw holes 60 mm apart, the cable out the bottom.</p>
+</div>
+</aside><div style="position: absolute; inset: 0; background: rgba(20, 22, 27, 0.32)"></div><section role="dialog" aria-modal="true" aria-label="Edit PANEL-4" style="position: absolute; left: 50%; top: 28px; transform: translateX(-50%); width: 680px; max-width: calc(100% - 32px); box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 28px 32px; border-radius: 18px; background: #FFFFFF; box-shadow: 0 24px 64px -16px rgba(20, 22, 27, 0.4)">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">Edit PANEL-4</h2>
+<span style="color: #6E7480">acme/homepanel · its repo stays, as it is part of its ref</span>
+</div>
+<button type="button" style="height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; color: #474D59">Cancel</button>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">Title<input type="text" value="Wall mount for the 4-inch square" style="height: 42px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">Details<textarea rows="2" style="padding: 10px 12px; line-height: 1.45; resize: vertical; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B">Two screw holes 60 mm apart, the cable out the bottom.</textarea></label>
+<fieldset style="display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0">
+<legend style="padding: 0 0 8px; font-size: 14px; font-weight: 600">Status</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px solid #D9DDE4; border-radius: 17px; background: #FFFFFF; font: inherit; font-size: 14px; color: #14161B">Backlog</button>
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px solid #D9DDE4; border-radius: 17px; background: #FFFFFF; font: inherit; font-size: 14px; color: #14161B">To do</button>
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px solid #D9DDE4; border-radius: 17px; background: #FFFFFF; font: inherit; font-size: 14px; color: #14161B">In progress</button>
+<button type="button" aria-pressed="true" style="height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: #14161B; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500">In review</button>
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px solid #D9DDE4; border-radius: 17px; background: #FFFFFF; font: inherit; font-size: 14px; color: #14161B">Blocked</button>
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px solid #D9DDE4; border-radius: 17px; background: #FFFFFF; font: inherit; font-size: 14px; color: #14161B">Done</button>
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px solid #D9DDE4; border-radius: 17px; background: #FFFFFF; font: inherit; font-size: 14px; color: #14161B">Cancelled</button>
+</div>
+<span style="font-size: 13px; font-weight: 400; color: #6E7480">panel-widgets holds it; the Log keeps what it said before.</span>
+</fieldset>
+<fieldset style="display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0">
+<legend style="padding: 0 0 8px; font-size: 14px; font-weight: 600">Priority</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px solid #D9DDE4; border-radius: 17px; background: #FFFFFF; font: inherit; font-size: 14px; color: #14161B">Urgent</button>
+<button type="button" aria-pressed="true" style="height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: #14161B; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500">High</button>
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px solid #D9DDE4; border-radius: 17px; background: #FFFFFF; font: inherit; font-size: 14px; color: #14161B">Medium</button>
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px solid #D9DDE4; border-radius: 17px; background: #FFFFFF; font: inherit; font-size: 14px; color: #14161B">Low</button>
+<button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border: 1px dashed #C9CFE0; border-radius: 17px; background: none; font: inherit; font-size: 14px; color: #474D59">None</button>
+</div>
+
+</fieldset>
+<fieldset style="display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0">
+<legend style="padding: 0 0 8px; font-size: 14px; font-weight: 600">Labels</legend>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 42px; box-sizing: border-box; padding: 4px 6px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B">
+<span style="display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border-radius: 14px; background: #F2F3F5; font-size: 14px">print<button type="button" aria-label="Take the label print off" style="display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 11px; background: none; color: #474D59"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span>
+<span style="display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border-radius: 14px; background: #F2F3F5; font-size: 14px">mount<button type="button" aria-label="Take the label mount off" style="display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 11px; background: none; color: #474D59"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span>
+<input type="text" aria-label="Add a label" placeholder="Add a label" style="flex: 1; min-width: 120px; height: 30px; border: 0; font: inherit; font-size: 14px; outline: none">
+</div>
+<span style="font-size: 13px; font-weight: 400; color: #6E7480">Return adds it; a label is any word, as agents use them.</span>
+</fieldset>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px"><label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">On the line<span style="display: flex; align-items: center; gap: 8px; height: 42px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B"><select aria-label="On the line" style="flex: 1; min-width: 0; appearance: none; border: 0; background: none; font: inherit; color: #14161B; outline: none"><option>Speaker enclosure · L-57</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></label><label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">Step<span style="display: flex; align-items: center; gap: 8px; height: 42px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #D9DDE4; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 400; color: #14161B"><select aria-label="Step" style="flex: 1; min-width: 0; appearance: none; border: 0; background: none; font: inherit; color: #14161B; outline: none"><option>2 · Print the base</option></select><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span><span style="font-size: 13px; font-weight: 400; color: #6E7480">Steps of L-57; none keeps it off the plan.</span></label></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<button type="submit" style="height: 40px; padding: 0 18px; border: 0; border-radius: 9px; background: #14161B; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600">Save</button>
+<button type="button" style="height: 40px; padding: 0 16px; border: 1px solid #E3E6EB; border-radius: 9px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; color: #14161B">Cancel</button>
+
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
